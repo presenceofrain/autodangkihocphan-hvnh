@@ -1,0 +1,38 @@
+{
+  "crawl/functionapp.js": {
+    "mtime": 1794048771.6838245,
+    "seen": 1794049236.11594,
+    "ast_hash": "c9a03e627d0c8ce16f33688f3dd29e23",
+    "semantic_hash": "c9a03e627d0c8ce16f33688f3dd29e23"
+  },
+  "crawl/ChuongTrinhDaoTao.html": {
+    "mtime": 1794048798.906984,
+    "seen": 1794049236.115945,
+    "ast_hash": "8bf8b696cbcdf657a03c0b37193fb9f3",
+    "semantic_hash": "8bf8b696cbcdf657a03c0b37193fb9f3"
+  },
+  "crawl/DangKyHocPhan_KetQuaDangKy_0.html": {
+    "mtime": 1794048798.7290401,
+    "seen": 1794049236.1159475,
+    "ast_hash": "2588712fce33d198f31aeceee32921f0",
+    "semantic_hash": "2588712fce33d198f31aeceee32921f0"
+  },
+  "crawl/DangKyNguyenVong.html": {
+    "mtime": 1794048798.796681,
+    "seen": 1794049236.1159484,
+    "ast_hash": "10d61092b8150e2112bb767b0347bbac",
+    "semantic_hash": "10d61092b8150e2112bb767b0347bbac"
+  },
+  "crawl/SITEMAP.md": {
+    "mtime": 1794049083.8551838,
+    "seen": 1794049236.1159496,
+    "ast_hash": "ceaa9d264eb8e9748377dfb355801621",
+    "semantic_hash": "ceaa9d264eb8e9748377dfb355801621"
+  },
+  "crawl/home.html": {
+    "mtime": 1794048771.6563587,
+    "seen": 1794049236.1159506,
+    "ast_hash": "5808c230faf3147cfa5b67012e625ff2",
+    "semantic_hash": "5808c230faf3147cfa5b67012e625ff2"
+  }
+}

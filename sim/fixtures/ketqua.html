@@ -1,0 +1,157 @@
+
+
+
+
+
+
+<script>
+
+    // da kiem tra
+
+    function ConfirmDelete(MaHocPhan) {
+
+        $.messager.confirm("Chú ý:", "Bạn có muốn xóa học phần này không ?", function (r) {
+
+            if (r) {
+
+                $.ajax({
+
+                    type: 'GET',
+
+                    url: AddressUrl + '/DangKyHocPhan/HuyDangKy?id=' + MaHocPhan + "&t=" + Math.random(),
+
+                    async: true,
+
+                    dataType: 'json',
+
+                    success: function (data) {
+
+                        DialogAlert("Thông báo", data.Msg, "warning");
+
+                        GetClassStudyUnitRegisted(0);
+
+                    },
+
+                }).fail(function (jqXHR, textStatus, err) { DialogAlert("Thông báo" + err, "error"); });
+
+            }
+
+        });
+
+    }
+
+
+
+    // da kiem tra
+
+    //$('.td-schedule').slimScroll({
+
+    //    height: '100px',
+
+    //    allowPageScroll: true
+
+    //});
+
+</script>
+
+
+
+<fieldset>
+
+    <legend><b style="color:blue;font-size:14px">Kết quả đăng ký: 0 học phần,  0 tín chỉ </b></legend>
+
+    <div id="reload_ketquadangki">
+
+        <div style="margin-top:15px;margin-bottom:5px">
+
+            <div style="text-align: left;font-weight:bold">
+
+                <div style="float:left;margin-left:3px">
+
+                    Ghi chú:
+
+                </div>
+
+                <div style="float:left;margin-left:3px">
+
+                    <div style="width:15px;height:15px;background:yellow;float:left;border: 1px solid #dfdfdf;margin-right: 2px;"></div>
+
+                    <div style="width:100px"> Trùng lịch</div>
+
+                </div>
+
+
+
+                <div style="float:left;margin-left:3px">
+
+                    <div style="width:15px;height:15px;background:red;float:left;border: 1px solid #dfdfdf;margin-right: 2px;"></div>
+
+                    <div style="width:100px"> LHP hủy</div>
+
+                </div>
+
+            </div>
+
+
+
+            <div style="text-align: right;font-weight:bold">
+
+                <a href="javascript:void(0)" title="Lấy kết quả đăng ký mới nhất" onclick="GetClassStudyUnitRegisted(1);"> [Lọc dữ liệu]</a>
+
+            </div>
+
+        </div>
+
+
+
+        <div style="overflow-x:auto">
+
+            <table class="table table-hover" style="border-top: 1px solid #dfdfdf;border-bottom: 1px solid #dfdfdf;margin-bottom:20px">
+
+                <thead>
+
+                    <tr>
+
+                        <th class="col-md-1">Loại</th>
+
+                        <th class="col-md-1 hidden-xs">Mã LHP</th>
+
+                        <th class="col-md-2">Tên LHP</th>
+
+                        <th class="col-md-1 hidden-xs">STC</th>
+
+                        <th class="col-md-2 hidden-xs">GV</th>
+
+                        <th class="col-md-3 hidden-xs">Lịch học</th>
+
+			<th class="col-md-3 hidden-xs">Giới hạn</th>
+
+                        <th class="col-md-3 hidden-xs">SLĐK</th>
+
+                        <th class="col-md-1 hidden-xs">Từ ngày</th>
+
+                        <th class="col-md-1 hidden-xs">Đến ngày</th>
+
+                        <th class="col-md-2"></th>
+
+                </thead>
+
+                <tbody></tbody>
+
+            </table>
+
+        </div>
+
+
+
+        <div style="float:right">
+
+            <span class="hidden-xs" style="color: red;line-height: 55px;">  (Sinh vi&#234;n phải xu&#226;́t phi&#234;́u đăng ký và trình v&#234;̀ PĐT khi c&#226;̀n thi&#234;́t )  </span>
+
+            <a class="a_link" download href="/DangKyHocPhan/InKetQuaDangKy" target="_blank"> Xuất phiếu đăng k&#253;</a>
+
+        </div>
+
+    </div>
+
+</fieldset>

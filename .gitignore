@@ -1,0 +1,14 @@
+# Dữ liệu cá nhân khi khảo sát trang (MSSV, họ tên, lớp đã đăng ký, thời khóa biểu) — KHÔNG đẩy lên
+crawl/
+# Kết quả chạy sim (log, ảnh chụp trang có thể lộ thông tin cá nhân)
+sim/last-log.txt
+sim/last-run.txt
+sim/*.png
+# File cục bộ của graphify (đường dẫn máy)
+graphify-out/.graphify_*
+graphify-out/cache/
+# Phiếu đăng ký tải về, file môi trường
+phieu-dang-ky-*
+*.env
+.env*
+node_modules/
