@@ -107,7 +107,8 @@ assert.deepStrictEqual(h.typeIdsFrom('function btnRegistType_Click(typeId) { } <
   const fs = require('fs');
   const built = require('./build-userscript.js').build();
   assert.ok(fs.existsSync(__dirname + '/dkhp-auto.user.js'), 'thiếu dkhp-auto.user.js — chạy: node build-userscript.js');
-  assert.strictEqual(fs.readFileSync(__dirname + '/dkhp-auto.user.js', 'utf8'), built, 'dkhp-auto.user.js cũ — chạy: node build-userscript.js');
+  const lf = (x) => x.replace(/\r\n/g, '\n'); // Git trên Windows (autocrlf) đổi xuống dòng khi checkout
+  assert.strictEqual(lf(fs.readFileSync(__dirname + '/dkhp-auto.user.js', 'utf8')), lf(built), 'dkhp-auto.user.js cũ — chạy: node build-userscript.js');
   assert.ok(/^\/\/ ==UserScript==[\s\S]*@match\s+https:\/\/regist\.hvnh\.edu\.vn\/\*[\s\S]*@noframes[\s\S]*==\/UserScript==/.test(built));
 }
 console.log('ok');
