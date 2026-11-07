@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKHP Auto — đăng ký học phần HVNH
 // @namespace    dkhp-auto
-// @version      1.1.0
+// @version      1.2.0
 // @description  Tự đăng ký học phần trên regist.hvnh.edu.vn; tự mở khi vào trang và tự chạy tiếp sau khi tab tải lại
 // @match        https://regist.hvnh.edu.vn/*
 // @run-at       document-idle
@@ -9,6 +9,8 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
+// @grant        GM_openInTab
+// @grant        window.close
 // @grant        unsafeWindow
 // ==/UserScript==
 // FILE SINH TỰ ĐỘNG từ dkhp-auto.js bằng build-userscript.js — đừng sửa trực tiếp.
@@ -157,7 +159,7 @@
   if (window.top !== window.self) return; // không chạy trong iframe (vd iframe ẩn qua lớp chống tải)
   // Bản Tampermonkey chạy trong sandbox: DKHP gắn lên trang thật để Console vẫn gọi được; GM_* để ghi nhớ tài khoản nếu SV chọn
   const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-  const GM = typeof GM_getValue === 'function' ? { get: GM_getValue, set: GM_setValue, del: GM_deleteValue } : null; // eslint-disable-line no-undef
+  const GM = typeof GM_getValue === 'function' ? { get: GM_getValue, set: GM_setValue, del: GM_deleteValue, open: typeof GM_openInTab === 'function' ? GM_openInTab : null } : null; // eslint-disable-line no-undef
   // Chỉ 1 bản chạy trong trang: bản cũ (dán Console hay Tampermonkey) nghe sự kiện này và tự tắt
   document.dispatchEvent(new Event('dkhp:destroy'));
   if (W.DKHP?.destroy) W.DKHP.destroy();
@@ -193,10 +195,11 @@
     });
   }
 
-  // Server quá tải / mất mạng: chờ tăng dần (2s, 4s, ... tối đa 30s) thay vì dồn request
+  // Server không phản hồi / mất mạng: chờ tăng dần (2s, 4s, ... tối đa 30s) thay vì dồn request.
+  // Bad Gateway (fast): server vẫn trả lời ngay, chỉ là cổng lỗi -> thử lại nhanh (1s, 2s, 4s, tối đa 5s).
   let backoff = 0;
-  async function slowDown(why) {
-    backoff = Math.min(backoff ? backoff * 2 : 2000, 30000);
+  async function slowDown(why, fast = false) {
+    backoff = fast ? Math.min(backoff ? backoff * 2 : 1000, 5000) : Math.min(backoff ? backoff * 2 : 2000, 30000);
     log(`${why} — chờ ${backoff / 1000}s rồi thử lại`);
     await sleep(backoff);
   }
@@ -215,8 +218,9 @@
 
   // Web sập / quá tải: báo 1 lần sau 3 lỗi liên tiếp, báo lại khi web sống lại. lastMs = thời gian phản hồi gần nhất (để giãn nhịp).
   let downN = 0, downSince = 0, lastMs = 0;
-  function markDown(why) {
+  function markDown(why, gateway) {
     if (!downSince) downSince = Date.now();
+    if (gateway) openFreshTab(why); // Bad Gateway: mở tab mới ngay; không phản hồi thì chỉ chờ
     if (++downN === 3) notify('fail', `Web đang lỗi/quá tải (${why}) — script tự chờ và thử lại, bạn không cần làm gì`);
   }
   function markUp(ms) {
@@ -224,8 +228,8 @@
     downN = 0; downSince = 0; backoff = 0; lastMs = ms;
     if (ms > 8000) log(`Server chậm: ${(ms / 1000).toFixed(1)}s cho một yêu cầu`);
   }
-  // Giãn nhịp theo tốc độ server: server càng chậm càng nghỉ lâu hơn giữa các yêu cầu (0,8s..5s)
-  const cooldown = () => sleep(Math.min(5000, 800 + lastMs / 2));
+  // Giãn nhịp theo tốc độ server: server càng chậm càng nghỉ lâu hơn giữa các yêu cầu (0,3s..3s, + nhiễu 0..0,5s)
+  const cooldown = () => sleep(Math.min(3000, 300 + lastMs / 3));
 
   // Tài khoản để tự đăng nhập lại: CHỈ giữ trong bộ nhớ tab này (không localStorage, không log), mất khi tải lại trang / bấm Tắt
   let cred = null;
@@ -263,11 +267,12 @@
       try { ({ r, t, b } = await timedFetch(path + (path.includes('?') ? '&' : '?') + 't=' + Math.random(), {}, timeout, raw)); }
       catch (e) { down = e.name === 'AbortError' ? `server không phản hồi sau ${timeout / 1000}s` : 'mất kết nối tới server'; }
       if (!down && (r.status === 429 || r.status >= 500)) down = `HTTP ${r.status}`;
+      const gateway = !!r && [502, 503, 504].includes(r.status);
       if (down) {
-        markDown(down);
+        markDown(down, gateway);
         if (once) throw new Error(`${down} — chưa rõ đã đăng ký chưa, sẽ kiểm tra Kết quả đăng ký trước khi thử lại`);
         if (!running && ++fails >= 4) throw new Error('Web đang lỗi: ' + down);
-        await slowDown('Web lỗi: ' + down);
+        await slowDown('Web lỗi: ' + down, gateway);
         continue;
       }
       markUp(Date.now() - t0);
@@ -532,7 +537,28 @@
   // -> nhận khóa ngay, không phải đợi 60s. Tab nhân bản (Duplicate) vẫn bị chặn vì tab gốc còn trả lời.
   const LOCK = 'dkhp_lock', tabId = Math.random().toString(36).slice(2);
   const bc = (() => { try { return new BroadcastChannel('dkhp'); } catch { return null; } })();
-  if (bc) bc.onmessage = (e) => { if (e.data === 'ping' && running) bc.postMessage('pong'); };
+  // looping: vòng đăng ký còn chạy (kể cả lúc đã bấm dừng nhưng request cuối chưa về) -> tab khác chưa được nhận khóa
+  let looping = false, handedOff = false;
+  if (bc) bc.onmessage = (e) => {
+    if (e.data === 'ping' && looping) bc.postMessage('pong');
+    if (e.data === 'takeover' && running) {
+      running = false; handedOff = true; render();
+      log('Tab mới đã vào được trang — chuyển lượt đăng ký sang tab đó, tab này dừng sau request đang dở');
+    }
+  };
+  // Web lỗi kéo dài (chỉ bản Tampermonkey: tab mới tự có script): mở thêm 1 tab vào trang chủ. Tab mới tải được thì báo
+  // "takeover" -> tab này dừng sau request đang dở, tab mới đợi khóa rồi chạy tiếp (đọc lại Kết quả DB trước, không đăng ký trùng).
+  // Tab mới không tải nổi (không có script) -> không ai báo, tab này cứ tự thử lại như cũ. Tối đa 1 tab mới / phút;
+  // tab do script mở mà bị tab mới hơn nhận lượt thì tự đóng -> không chồng tab (tab gốc của SV giữ nguyên).
+  const TAKE = 'dkhp_takeover', NEWTAB_GAP_MS = 60000;
+  function openFreshTab(why) {
+    if (!GM?.open || !running || Date.now() - GM.get('dkhp_newtab_at', 0) < NEWTAB_GAP_MS) return;
+    GM.set('dkhp_newtab_at', Date.now());
+    passCred(cred);
+    GM.set(TAKE, Date.now());
+    try { GM.open(location.origin + '/', { active: true, insert: true, setParent: true }); } catch (e) { return log('Không mở được tab mới: ' + e.message); }
+    log(`Web lỗi (${why}) — đã mở thêm tab mới; tab đó vào được trang thì chạy tiếp ở đó, tab này tự dừng`);
+  }
   const holderAlive = () => new Promise((res) => {
     if (!bc) return res(false);
     const on = (e) => { if (e.data === 'pong') end(true); };
@@ -560,13 +586,13 @@
   };
 
   async function start() {
-    if (running) return log('Đang chạy rồi');
+    if (running || looping) return log('Đang chạy rồi');
     if (!TARGETS.length) return notify('fail', 'Danh sách trống — hãy thêm mã lớp trước');
     if (!(await lockFree())) return notify('fail', 'Script đang chạy ở một tab khác. Dừng tab đó (hoặc đợi 1 phút) rồi bấm lại.');
     if (running) return; // đã có lệnh chạy khác trong lúc chờ kiểm tra khóa
     if (onLoginPage && !cred) return notify('fail', 'Bạn đang ở trang đăng nhập: nhập tên đăng nhập + mật khẩu ở mục "Tài khoản" rồi bấm Đăng nhập');
     try { if (window.Notification?.permission === 'default') Notification.requestPermission(); } catch {}
-    running = true;
+    running = looping = true;
     [done, blocked, failed, tries, warned].forEach((s) => s.clear());
     resetOpen(); units.clear(); needDb = true;
     holdLock(); render();
@@ -603,7 +629,8 @@
       if (running && pending().length) await sleep(RETRY_MS);
     }
     const stoppedByUser = !running;
-    running = false; dropLock(); render();
+    running = looping = false; dropLock(); render();
+    if (handedOff && takeover) setTimeout(() => window.close(), 3000); // shortcut: chỉ đóng được khi có @grant window.close (bản Tampermonkey)
     log('Tổng kết:\n' + TARGETS.map((t) => `${done.has(t) ? '✔' : '✘'} ${t.hp}: ${failed.get(t) || t.status || ''}`).join('\n'));
     if (stoppedByUser || fatalStop) return; // dừng vì lỗi đã báo lý do; không báo thêm "thành công 0/9" gây hiểu nhầm
     const bad = TARGETS.filter((t) => !done.has(t));
@@ -973,6 +1000,9 @@
   // ---- Tài khoản: bắt buộc khi dán ở trang đăng nhập, không bắt buộc ở trang đăng ký (dùng để tự đăng nhập lại) ----
   const onLoginPage = isLoginPage(document.documentElement.outerHTML);
   const HOP = 'dkhp_cred_hop';
+  const takeAt = GM?.get(TAKE, 0) || 0; // tab này được mở vì web lỗi ở tab cũ (đọc 1 lần rồi xóa)
+  if (takeAt) GM.del(TAKE);
+  const takeover = Date.now() - takeAt < 120000;
   function renderAcc() {
     const st = $$('accst');
     if (!st) return;
@@ -1008,10 +1038,11 @@
     $$('acchint2').textContent = 'Mặc định chỉ giữ trong bộ nhớ tab. Tích ô trên thì lưu trong kho riêng của Tampermonkey; bấm Xóa tài khoản để xóa.';
     const saved = GM.get('dkhp_cred', null);
     if (saved?.u && saved?.p) { cred = saved; $$('user').value = saved.u; $$('remember').checked = true; }
-    // Tài khoản chuyển từ trang đăng nhập sang (đọc 1 lần rồi xóa). Vẫn ở trang đăng nhập = đăng nhập sai -> bỏ.
+    // Tài khoản chuyển từ trang đăng nhập / tab cũ sang (đọc 1 lần rồi xóa). Vẫn ở trang đăng nhập = đăng nhập sai -> bỏ
+    // (trừ tab mở thay tab cũ: tab mới rơi vào trang đăng nhập vì mất phiên, script tự đăng nhập lại bằng tài khoản này).
     const hop = GM.get(HOP, null);
     GM.del(HOP);
-    if (hop?.u && hop?.p && Date.now() - hop.at < 120000 && !onLoginPage) {
+    if (hop?.u && hop?.p && Date.now() - hop.at < 120000 && (!onLoginPage || takeover)) {
       cred = { u: hop.u, p: hop.p }; $$('user').value = hop.u;
       log('Đã nhận tài khoản ' + hop.u + ' từ lần đăng nhập vừa rồi — script sẽ tự đăng nhập lại nếu mất phiên');
     }
@@ -1047,7 +1078,7 @@
   }
   renderAcc();
   // giữ khóa tab trong lúc chờ yêu cầu lâu (lệnh đăng ký có thể mất tới REGISTER_TIMEOUT_MS)
-  const lockTimer = setInterval(() => { if (running) holdLock(); }, 15000);
+  const lockTimer = setInterval(() => { if (looping) holdLock(); }, 15000); // looping: cả lúc đã dừng mà request cuối chưa về
 
   // Tắt hẳn: chặn mọi request kế tiếp, nhả khóa tab, gỡ giao diện. Danh sách lớp trong localStorage giữ nguyên.
   // Đang chạy mà lỡ F5 / đóng tab / bấm link khác: trình duyệt hỏi "Rời khỏi trang?" trước
@@ -1074,7 +1105,14 @@
   log('Sẵn sàng. Nhập mã lớp rồi bấm "Đăng ký". Kéo thanh tiêu đề để di chuyển; nút Thu nhỏ / Ẩn / Tắt ở góc phải.');
   // Tab vừa tải lại giữa lượt đăng ký (cờ RUN còn mới) -> tự chạy tiếp; bản Tampermonkey tự chạy nên không cần dán lại
   const runAt = +ss((s) => s.getItem(RUN)) || 0;
-  if (runAt && Date.now() - runAt < 30 * 60000) {
+  if (takeover) {
+    log('Tab này được mở vì web lỗi ở tab cũ — nhận lượt đăng ký...');
+    bc?.postMessage('takeover');
+    (async () => { // đợi tab cũ xong request đang dở (lệnh đăng ký có thể tới REGISTER_TIMEOUT_MS) rồi mới chạy
+      for (let i = 0; i < 120 && !killed; i++) { if (await lockFree()) return start(); await sleep(1000); }
+      if (!killed) log('Tab cũ vẫn đang chạy — tab này không chạy để tránh đăng ký trùng');
+    })();
+  } else if (runAt && Date.now() - runAt < 30 * 60000) {
     log('Trang vừa tải lại giữa lượt đăng ký — tự chạy tiếp...');
     setTimeout(() => { if (!killed) start(); }, 1500);
   }

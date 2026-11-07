@@ -19,6 +19,8 @@ tpl = {
 js("window.__tpl={};1")
 for k, v in tpl.items():
     js("window.__tpl[" + json.dumps(k) + "]=" + json.dumps(v) + ";1")
+# tab đang ở trang đăng nhập (chưa đăng nhập): thay nội dung bằng trang chủ mẫu, request đằng nào cũng giả lập
+js("if(document.querySelector('input[type=password]')) document.body.innerHTML=new DOMParser().parseFromString(__tpl.home,'text/html').body.innerHTML; 1")
 js("window.__mockSrc=" + json.dumps(rd("sim/mock-server.js")) + ";1")
 # timeout GET rút xuống 3s để kịch bản "request treo" chạy nhanh
 src = rd("dkhp-auto.user.js" if TM else "dkhp-auto.js").replace("REQ_TIMEOUT_MS = 30000", "REQ_TIMEOUT_MS = 3000")
@@ -27,8 +29,9 @@ for i in range(0, len(src), 20000):  # gửi từng phần: một lệnh js() c�
     js("window.__dkhpSrc+=" + json.dumps(src[i:i + 20000]) + ";1")
 js("window.__csv=" + json.dumps(rd("mau-dang-ky.csv")) + ";1")
 if TM:  # kho GM giả: object trên trang, còn nguyên khi "tải lại" (destroy + chạy lại script)
-    js("""window.__gm={}; window.__runDkhp=()=>(new Function('GM_getValue','GM_setValue','GM_deleteValue','unsafeWindow', window.__dkhpSrc))(
-      (k,d)=> k in window.__gm ? JSON.parse(window.__gm[k]) : d, (k,v)=>{ window.__gm[k]=JSON.stringify(v); }, (k)=>{ delete window.__gm[k]; }, window); 1""")
+    # GM_openInTab giả: chỉ ghi lại URL, không mở tab thật
+    js("""window.__gm={}; window.__opened=[]; window.__runDkhp=()=>(new Function('GM_getValue','GM_setValue','GM_deleteValue','GM_openInTab','unsafeWindow', window.__dkhpSrc))(
+      (k,d)=> k in window.__gm ? JSON.parse(window.__gm[k]) : d, (k,v)=>{ window.__gm[k]=JSON.stringify(v); }, (k)=>{ delete window.__gm[k]; }, (u)=>{ window.__opened.push(u); }, window); 1""")
 else:
     js("window.__runDkhp=()=>(0,eval)(window.__dkhpSrc); 1")
 js("(0,eval)(window.__mockSrc); window.__installMock(window.__tpl); try{localStorage.removeItem('dkhp_targets');localStorage.removeItem('dkhp_lock')}catch(e){}; window.__runDkhp(); 1")
@@ -80,6 +83,10 @@ print("=== ĐÃ ĐĂNG KÝ (mock) ===", res["sim"]["registered"])
 print("=== PHIẾU ĐĂNG KÝ (tự xuất) ===", js("JSON.stringify(window.__dl)"))
 print("=== VI PHẠM ===", res["sim"]["violations"] or "không có")
 open(D + "sim/last-log.txt", "w", encoding="utf-8").write(res["log"])
+if TM:  # đợt 502 giữa lượt -> mở thêm 1 tab; tab đó "không tải nổi" (không ai báo takeover) -> tab này vẫn chạy hết lượt
+    print("=== BAD GATEWAY -> MỞ TAB MỚI NGAY === tab đã mở:", js("JSON.stringify(window.__opened)"), "| cờ takeover:", js("'dkhp_takeover' in window.__gm"),
+          "| tài khoản chuyển:", js("'dkhp_cred_hop' in window.__gm"))
+    js("delete window.__gm.dkhp_takeover; delete window.__gm.dkhp_cred_hop; delete window.__gm.dkhp_newtab_at; 1")
 # 6) sai mật khẩu: chỉ thử đăng nhập 1 lần (tránh khóa tài khoản), báo lỗi, không giữ tài khoản
 js("DKHP.destroy(); window.__sim.loggedIn=false; window.__runDkhp(); 1")
 n0 = len(json.loads(js("JSON.stringify(window.__sim.logins)")))
@@ -97,6 +104,18 @@ r8 = json.loads(js("(()=>{const e=new Event('beforeunload',{cancelable:true}); w
 js(g('stop') + ".click(); 1"); time.sleep(1.5)
 r8["coRunSauKhiDung"] = js("sessionStorage.getItem('dkhp_run')") is not None
 print("=== TẢI LẠI GIỮA LƯỢT ===", r8)
+if TM:  # 8b) tab mới (mở vì web lỗi) nhận lượt: báo takeover cho tab cũ, nhận tài khoản, đợi khóa rồi tự chạy
+    js("DKHP.destroy(); window.__sim.loggedIn=true; window.__heard=[]; window.__oldTab=new BroadcastChannel('dkhp'); __oldTab.onmessage=e=>__heard.push(e.data); "
+       "window.__gm.dkhp_takeover=JSON.stringify(Date.now()); window.__gm.dkhp_cred_hop=JSON.stringify({u:'sv_test',p:'pw_test',at:Date.now()}); window.__runDkhp(); 1")
+    time.sleep(4)
+    r8b = json.loads(js("JSON.stringify({heard: __heard, running: " + g('go') + ".disabled, acc: " + g('accst') + ".textContent, coCo: 'dkhp_takeover' in window.__gm, log: " + g('log') + ".textContent.includes('nhận lượt')})"))
+    print("=== TAB MỚI NHẬN LƯỢT ===", r8b)
+    # 8c) tab cũ nhận "takeover" lúc đang chạy -> tự dừng, nhả khóa
+    # tab này do script mở (takeover) -> bị nhận lượt thì tự đóng; chặn đóng thật, chỉ ghi lại
+    js("window.__realClose=window.close; window.__closed=false; window.close=()=>{ window.__closed=true; }; __oldTab.postMessage('takeover'); 1"); time.sleep(8)
+    print("=== TAB CŨ BỊ NHẬN LƯỢT ===", json.loads(js("JSON.stringify({running: " + g('go') + ".disabled, log: " + g('log') + ".textContent.includes('chuyển lượt'), khoa: localStorage.getItem('dkhp_lock'), tuDong: window.__closed})")))
+    js("window.close=window.__realClose; 1")
+    js("__oldTab.close(); " + g('stop') + ".click(); 1"); time.sleep(1)
 # 9) tài khoản qua lần tải lại: Tampermonkey + Ghi nhớ -> tự đăng nhập lại sau tải lại; Console -> không giữ mật khẩu, dừng và nhắc
 def reload_expired():
     js("DKHP.destroy(); window.__sim.loggedIn=false; localStorage.removeItem('dkhp_lock'); sessionStorage.setItem('dkhp_run', String(Date.now())); window.__runDkhp(); 1")

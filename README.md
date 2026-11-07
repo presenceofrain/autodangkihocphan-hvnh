@@ -124,7 +124,8 @@ bạn bấm Đăng ký lần đầu — hãy chọn *Cho phép* để được b
 | Tình huống | Script làm gì |
 |---|---|
 | Mọi lớp của học phần đều đầy | Báo 1 lần, rồi **tiếp tục canh** chỗ trống |
-| Web sập, Bad Gateway (502/503/504), quá tải, mất mạng, trang treo không trả lời (quá 30 giây) | Không dừng: tự chờ lâu dần (2, 4, 8... tối đa 30 giây) rồi thử lại cho tới khi web sống lại. Báo 1 lần khi web lỗi liên tục và báo khi web hoạt động lại |
+| Bad Gateway (502/503/504), quá tải | Không dừng: thử lại nhanh (1, 2, 4, tối đa 5 giây). **Bản Tampermonkey** mở thêm 1 tab mới vào trang chủ **ngay lần lỗi đầu**: tab mới vào được thì chạy tiếp ở đó (tự nhận tài khoản, đọc lại Kết quả đăng ký trước), tab cũ tự dừng; tab mới không vào được thì tab cũ cứ chạy. Tối đa 1 tab mới / phút; tab do script mở mà bị tab mới hơn thay thì tự đóng (tab gốc của bạn giữ nguyên) |
+| Web không phản hồi (treo quá 30 giây), mất mạng | Không mở tab mới, chỉ chờ lâu dần (2, 4, 8... tối đa 30 giây) rồi thử lại cho tới khi web sống lại. Báo 1 lần khi web lỗi liên tục và báo khi web hoạt động lại |
 | Mất phiên đăng nhập (hết hạn, web khởi động lại) | Có tài khoản: tự đăng nhập lại ngầm rồi chạy tiếp. Không có: dừng và nhắc nhập tài khoản |
 | Lệnh đăng ký bị lỗi/treo giữa chừng (không biết server đã nhận chưa) | **Không gửi lại ngay** (tránh đăng ký trùng): đọc Kết quả đăng ký trước, đã có lớp thì coi là thành công, chưa có mới thử lại |
 | Trùng lịch | Bỏ qua lớp đó, báo, chuyển lớp dự phòng |
@@ -177,12 +178,16 @@ chỉ mở bảng lớp và gửi lệnh đăng ký, nghỉ giữa các học ph
   đã có lớp khác cùng học phần, dòng "LHP hủy", lớp đầy rồi trống chỗ, id học phần mồi, học phần không có trong danh sách,
   lớp chống tải, cổng đóng rồi mở, chạy trùng tab, mất phiên rồi tự đăng nhập lại, web trả 502 liên tục, request treo (timeout),
   lệnh đăng ký đã xử lý nhưng trả 502 (không được gửi lại), sai mật khẩu, dán ở trang đăng nhập, tự xuất phiếu (PDF giả),
-  tab tải lại giữa lượt (tự chạy tiếp, khóa của bản đã chết được nhận lại ngay), hỏi trước khi rời trang khi đang chạy.
+  tab tải lại giữa lượt (tự chạy tiếp, khóa của bản đã chết được nhận lại ngay), hỏi trước khi rời trang khi đang chạy,
+  web lỗi -> mở tab mới, tab mới nhận lượt và tab cũ tự dừng (bản Tampermonkey).
 - Xuất phiếu: `GET /DangKyHocPhan/InKetQuaDangKy` (link có thuộc tính `download`) trả **ảnh JPEG** (`image/jpeg`, ~110 KB,
   815×650, không có `Content-Disposition`; đã kiểm chứng 2026-11-07). Script đặt đuôi theo nội dung thật (nhận dạng byte đầu)
   rồi mới tới `Content-Type`.
 - Chống chạy trùng: khóa `dkhp_lock` trong localStorage + hỏi qua `BroadcastChannel('dkhp')`; cờ đang chạy `dkhp_run` trong
   sessionStorage (riêng từng tab, còn sau khi tải lại).
+- Mở tab mới khi web lỗi (chỉ bản Tampermonkey, `GM_openInTab`): ngay khi gặp 502/503/504, tab cũ ghi cờ `dkhp_takeover` + tài khoản
+  vào kho GM rồi mở tab `/`. Script ở tab mới đọc cờ (1 lần), gửi `takeover` qua `BroadcastChannel`; tab cũ dừng sau request
+  đang dở và nhả khóa (tab do script mở thì tự đóng, `@grant window.close`), tab mới đợi khóa trống rồi chạy. Bản Console không làm được (tab mới không có script).
   Chạy trên tab đã đăng nhập: `browser-harness < sim/run-sim.py` (bản Console) hoặc
   `DKHP_VARIANT=tm browser-harness < sim/run-sim.py` (bản Tampermonkey, chạy trong vỏ giả lập `GM_*`/`unsafeWindow`).
 - Hai điểm chưa thấy dữ liệu thật được xử lý bằng cách thử nhiều cách và tự kiểm chứng:
