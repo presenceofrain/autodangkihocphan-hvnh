@@ -1,27 +1,27 @@
-# Graph Report - crawl  (2026-11-07)
+# Graph Report - crawl  (2026-11-12)
 
 ## Corpus Check
-- Corpus is ~9,397 words - fits in a single context window. You may not need a graph.
+- 1 files · ~7,672 words
+- Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 93 nodes · 172 edges · 13 communities (7 shown, 6 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 4 edges (avg confidence: 0.78)
-- Token cost: 34,121 input · 2,639 output
+- 114 nodes · 197 edges · 13 communities (7 shown, 6 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 15 edges (avg confidence: 0.94)
+- Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- functionapp.js UI helpers
-- Luồng đăng ký học phần
-- Tra cứu điểm/lịch thi/tài khoản
+- Hàm đăng ký PSC cũ
+- Hình thức & danh sách HP
+- DangKy, Kết quả & Hủy
 - Đăng ký nguyện vọng
-- Endpoint đăng ký cũ
+- Bảng lớp & chọn lớp
 - Module ghi danh
-- Chương trình đào tạo & kết quả
-- HP chưa tích lũy
-- Bộ lọc chọn
-- Xóa học phần (cũ)
-- Thời khóa biểu
-- Học phần nhân viên
-- Tuần TKB
+- Chương trình đào tạo
+- Thời khóa biểu (JS)
+- Đăng nhập & phiên
+- Danh sách HP mở lớp
+- Trang thời khóa biểu
+- Tra cứu học phần
 
 ## God Nodes (most connected - your core abstractions)
 1. `DialogAlert()` - 23 edges
@@ -29,77 +29,78 @@
 3. `ProgressShow()` - 20 edges
 4. `DanhSachHocPhanDaDangKi()` - 8 edges
 5. `XoaHocPhan()` - 6 edges
-6. `AjaxDangKiHocPhan()` - 6 edges
-7. `AjaxDangKiHocPhanTre()` - 6 edges
-8. `DangKyGhiDanh()` - 6 edges
-9. `Trang / Đăng ký học phần` - 6 edges
-10. `DeleteHocPhanDangKi()` - 5 edges
+6. `Trang / Đăng ký học phần` - 6 edges
+7. `GET /DangKyHocPhan/GetDanhSachHP?typeId=&studyProgramId=` - 6 edges
+8. `GET /DangKyHocPhan/DangKy?Hide=&acceptConflict=&classStudyUnitConflictId=&RegistType=` - 6 edges
+9. `GetdanhsachhocphanNhanVien()` - 5 edges
+10. `GetThoiKhoaBieu()` - 5 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `DangKyGhiDanh()` --references--> `JSON {Obj, Msg} + alert()`  [EXTRACTED]
-  functionapp.js → SITEMAP.md
-- `Endpoint cũ (DangKiHocPhan, Home/Ajax*, DangKiTre)` --references--> `AjaxDangKiHocPhan()`  [EXTRACTED]
+- `doSubmit() → #chk_hidden → btnRegist_Click` --references--> `doSubmit()`  [INFERRED]
   SITEMAP.md → functionapp.js
-- `Endpoint cũ (DangKiHocPhan, Home/Ajax*, DangKiTre)` --references--> `AjaxDangKiHocPhanTre()`  [EXTRACTED]
+- `GET /DangKyHocPhan/HuyDangKy?id= → {Msg}` --references--> `ConfirmDelete()`  [INFERRED]
   SITEMAP.md → functionapp.js
-- `Module ghi danh /DangKyGhiDanh/*` --references--> `DangKyGhiDanh()`  [EXTRACTED]
-  SITEMAP.md → functionapp.js
-- `/ThoiKhoaBieu` --references--> `DrawingStudentSchedules()`  [EXTRACTED]
-  SITEMAP.md → functionapp.js
+- `GET /DangKyHocPhan/GetDanhSachHP?typeId=&studyProgramId=` --references--> `/DangKyHocPhan/GetDanhSachHP`  [INFERRED]
+  SITEMAP.md → home.html
+- `GET /DangKyHocPhan/KetQuaDangKy/{0=cache,1=DB}` --references--> `/DangKyHocPhan/KetQuaDangKy`  [INFERRED]
+  SITEMAP.md → home.html
+- `GET /DangKyHocPhan/GetDanhSachHP?typeId=&studyProgramId=` --references--> `GetDanhSachHP`  [INFERRED]
+  SITEMAP.md → home.html
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
-- **Course Registration Flow** — home_btnregisttype_click, home_getdanhsachhp, home_getclassstudyunit, home_getclassstudyunitregisted, dangkyhocphan_ketquadangky_0_confirmdelete [INFERRED 0.90]
 - **Wishlist Registration Flow** — dangkynguyenvong_hienthiketquadangkynguyenvong, dangkynguyenvong_luudangkynguyenvong, dangkynguyenvong_xoadangkynguyenvong [INFERRED 0.90]
-- **Luồng đăng ký học phần** — home_btnregisttype_click, home_getclassstudyunit, endpoint_dangkyhocphan_danhsachlophocphan, sitemap_register_button_unknown, home_getclassstudyunitregisted, endpoint_dangkyhocphan_ketquadangky [EXTRACTED 1.00]
+- **Luồng đăng ký học phần (hình thức → chương trình → HP → lớp → DangKy → Kết quả)** — sitemap_registtype_radio, sitemap_getdanhsachhp, sitemap_getclassstudyunit, sitemap_danhsachlophocphan, sitemap_dangky_endpoint, sitemap_ketquadangky [EXTRACTED 1.00]
 
 ## Communities (13 total, 6 thin omitted)
 
-### Community 1 - "Luồng đăng ký học phần"
-Cohesion: 0.11
-Nodes (18): ConfirmDelete, /DangKyHocPhan/DanhSachHocPhan, /DangKyHocPhan/DanhSachLopHocPhan, /DangKyHocPhan/GetDanhSachHP, /DangKyHocPhan/HuyDangKy, /DangKyHocPhan/KetQuaDangKy, btnRegistType_Click, GetClassStudyUnit (+10 more)
+### Community 0 - "Hàm đăng ký PSC cũ"
+Cohesion: 0.19
+Nodes (27): AjaxChonHocPhanDangKiLai(), AjaxDangKiHocPhan(), AjaxDangKiHocPhanCaiThien_(), AjaxDangKiHocPhanHocLai(), AjaxDangKiHocPhanTre(), AjaxDanhSachLopTheoKeHoach(), AnhiendsChon(), DanhSachHocPhanDaDangKi() (+19 more)
 
-### Community 2 - "Tra cứu điểm/lịch thi/tài khoản"
-Cohesion: 0.36
-Nodes (10): AjaxChonHocPhanDangKiLai(), AjaxDanhSachLopTheoKeHoach(), DialogAlert(), GetdanhsachmonCaiThien(), Getdanhsachmonhoclai(), GetdanhsachmonNhanVien(), GetHistoryLog(), GetLichThi() (+2 more)
+### Community 2 - "Hình thức & danh sách HP"
+Cohesion: 0.14
+Nodes (17): /DangKyHocPhan/DanhSachHocPhan, /DangKyHocPhan/GetDanhSachHP, btnRegistType_Click, GetDanhSachHP, Anti-load gate (cookie C3VK, 300s), btnRegistType_Click('KH') lúc tải đầu, GET /DangKyHocPhan/DanhSachHocPhan?typeId=, GET /DangKyHocPhan/GetDanhSachHP?typeId=&studyProgramId= (+9 more)
 
-### Community 3 - "Đăng ký nguyện vọng"
+### Community 3 - "DangKy, Kết quả & Hủy"
+Cohesion: 0.16
+Nodes (14): ConfirmDelete, /DangKyHocPhan/HuyDangKy, /DangKyHocPhan/KetQuaDangKy, ConfirmDelete(), GetClassStudyUnitRegisted, id base64 có + / = nối thẳng vào URL, GET /DangKyHocPhan/DangKy?Hide=&acceptConflict=&classStudyUnitConflictId=&RegistType=, GET /DangKyHocPhan/HuyDangKy?id= → {Msg} (+6 more)
+
+### Community 4 - "Đăng ký nguyện vọng"
 Cohesion: 0.29
-Nodes (7): HienThiKetQuaDangKyNguyenVong, LuuDangKyNguyenVong, XoaDangKyNguyenVong, /DangKyNguyenVong/KetQuaDangKyNguyenVong, /DangKyNguyenVong/LuuDangKyNguyenVong, /DangKyNguyenVong/XoaDangKyNguyenVong, /DangKyNguyenVong
+Nodes (8): HienThiKetQuaDangKyNguyenVong, LuuDangKyNguyenVong, XoaDangKyNguyenVong, /DangKyNguyenVong/KetQuaDangKyNguyenVong, /DangKyNguyenVong/LuuDangKyNguyenVong, /DangKyNguyenVong/XoaDangKyNguyenVong, KetQua/Luu/XoaDangKyNguyenVong (CurriculumID, ScheduleStudyUnitID), /DangKyNguyenVong
 
-### Community 4 - "Endpoint đăng ký cũ"
-Cohesion: 0.33
-Nodes (7): AjaxDangKiHocPhan(), AjaxDangKiHocPhanCaiThien_(), AjaxDangKiHocPhanHocLai(), AjaxDangKiHocPhanTre(), DanhSachHocPhanDaDangKi(), DeleteHocPhanDangKi(), Endpoint cũ (DangKiHocPhan, Home/Ajax*, DangKiTre)
+### Community 5 - "Bảng lớp & chọn lớp"
+Cohesion: 0.29
+Nodes (8): /DangKyHocPhan/DanhSachLopHocPhan, doSubmit(), GetClassStudyUnit, btnGetChildOfThis(mã LHP), Bảng lớp (radio theory, disabled khi đầy, lớp con tr-of-{LHP}), GET /DangKyHocPhan/DanhSachLopHocPhan?id=&registType=, doSubmit() → #chk_hidden → btnRegist_Click, GetClassStudyUnit(id base64, tên, registType)
 
-### Community 5 - "Module ghi danh"
-Cohesion: 0.33
-Nodes (7): DangKyGhiDanh(), KetQuaGhiDanh(), StudentStudyProgram_GhiDanh(), XacNhanDangKyGhiDanh(), XacNhanXoaGhiDanh(), XoaGhiDanh(), Module ghi danh /DangKyGhiDanh/*
+### Community 6 - "Module ghi danh"
+Cohesion: 0.40
+Nodes (6): DangKyGhiDanh(), KetQuaGhiDanh(), StudentStudyProgram_GhiDanh(), XacNhanDangKyGhiDanh(), XacNhanXoaGhiDanh(), XoaGhiDanh()
 
-### Community 6 - "Chương trình đào tạo & kết quả"
-Cohesion: 0.33
-Nodes (6): GetChuongTrinhDTChuaTichLuy(), Getdanhsachmon(), Getketquahoctap(), GetThongTinCTDT(), ProgressHide(), XemDiemTheoChuongTrinhDaoTao()
-
-### Community 7 - "HP chưa tích lũy"
+### Community 7 - "Chương trình đào tạo"
 Cohesion: 0.67
 Nodes (3): XemHPChuaTichLuy, /ChuongTrinhDaoTao/XemHocPhanChuaTichLuy, /ChuongTrinhDaoTao
 
 ## Knowledge Gaps
-- **14 isolated node(s):** `/DangKyHocPhan/DanhSachHocPhan`, `/DangKyHocPhan/GetDanhSachHP`, `/DangKyHocPhan/HuyDangKy`, `/DangKyNguyenVong/KetQuaDangKyNguyenVong`, `/DangKyNguyenVong/LuuDangKyNguyenVong` (+9 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 36 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **19 isolated node(s):** `/DangKyNguyenVong/XoaDangKyNguyenVong`, `XemHPChuaTichLuy`, `PSC ASP.NET MVC platform (jQuery 2.1.4, EasyUI, Bootstrap)`, `jQuery EasyUI $.messager.confirm`, `Anti-load gate (cookie C3VK, 300s)` (+14 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 40 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DangKyGhiDanh()` connect `Module ghi danh` to `functionapp.js UI helpers`, `Luồng đăng ký học phần`?**
-  _High betweenness centrality (0.415) - this node is a cross-community bridge._
-- **What connects `/DangKyHocPhan/DanhSachHocPhan`, `/DangKyHocPhan/GetDanhSachHP`, `/DangKyHocPhan/HuyDangKy` to the rest of the system?**
-  _14 weakly-connected nodes found - possible missing edges._
-- **Should `functionapp.js UI helpers` be split into smaller, more focused modules?**
-  _Cohesion score 0.08695652173913043 - nodes in this community are weakly interconnected._
-- **Why does `JSON {Obj, Msg} + alert()` connect `Luồng đăng ký học phần` to `Module ghi danh`?**
-  _High betweenness centrality (0.391) - this node is a cross-community bridge._
-- **Should `Luồng đăng ký học phần` be split into smaller, more focused modules?**
-  _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
+- **Why does `doSubmit() → #chk_hidden → btnRegist_Click` connect `Bảng lớp & chọn lớp` to `DangKy, Kết quả & Hủy`?**
+  _High betweenness centrality (0.296) - this node is a cross-community bridge._
+- **What connects `/DangKyNguyenVong/XoaDangKyNguyenVong`, `XemHPChuaTichLuy`, `PSC ASP.NET MVC platform (jQuery 2.1.4, EasyUI, Bootstrap)` to the rest of the system?**
+  _19 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Tiện ích functionapp.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
+- **Why does `doSubmit()` connect `Bảng lớp & chọn lớp` to `Tiện ích functionapp.js`?**
+  _High betweenness centrality (0.287) - this node is a cross-community bridge._
+- **Should `Hình thức & danh sách HP` be split into smaller, more focused modules?**
+  _Cohesion score 0.13970588235294118 - nodes in this community are weakly interconnected._
+- **Why does `GET /DangKyHocPhan/DangKy?Hide=&acceptConflict=&classStudyUnitConflictId=&RegistType=` connect `DangKy, Kết quả & Hủy` to `Bảng lớp & chọn lớp`?**
+  _High betweenness centrality (0.248) - this node is a cross-community bridge._
