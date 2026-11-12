@@ -1,7 +1,8 @@
 # Kiến trúc regist.hvnh.edu.vn
 
 Crawl lần 1 ngày 2026-11-07 (cổng HK01 2026-2027 đang đóng). Kiểm chứng lại trên **cổng đang mở** ngày 2026-11-12
-(HK02 2026-2027, hình thức Kế hoạch), có đăng ký thật 1 lớp. Mã chương trình / mã lớp dưới đây là mẫu.
+(HK02 2026-2027, hình thức Kế hoạch), có đăng ký thật 1 lớp. Crawl lại (chỉ đọc) cùng ngày: mọi mục dưới đây khớp,
+`functionapp.js` không đổi so với lần 1. Mã chương trình / mã lớp dưới đây là mẫu.
 
 Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Bootstrap). `functionapp.js` định nghĩa `AddressUrl` = origin.
 
@@ -16,7 +17,7 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
 
 ## Menu
 - `/` = trang Đăng ký học phần (chứa luồng đăng ký). Menu "Đăng ký học phần" có mục cho từng hình thức: `/DangKyHocPhan?TypeID=KH` (Kế hoạch).
-- `/Home/Index` "Danh sách học phần mở lớp" theo chương trình đào tạo (bảng STT, Mã HP, Tên HP, Loại HP, STC) — chỉ để xem.
+- `/Home/Index` "Danh sách học phần mở lớp" theo chương trình đào tạo (`select#chuongtrinhdaotao`; bảng STT, Mã HP, Tên HP, Loại HP, STC) — chỉ để xem.
 - `/DangKyNguyenVong` Đăng ký nguyện vọng
 - `/TraCuuHocPhan` Tra cứu học phần (POST form `ddlMonHoc` 0=Mã HP/1=Tên HP, `txtSearch`)
 - `/ChuongTrinhDaoTao` Chương trình đào tạo
@@ -25,7 +26,8 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
 
 ## Luồng đăng ký học phần (trang `/`, đã kiểm chứng khi cổng mở)
 1. **Hình thức đăng ký** = radio `name="registType"`: `value="KH"` "Kế hoạch" (onclick `GetDanhSachHP()`).
-   "Ngoài kế hoạch" là **một radio nữa ngay cạnh Kế hoạch**, cùng nhóm `registType` (chưa mở nên chưa thấy `value`).
+   "Ngoài kế hoạch" là **một radio nữa ngay cạnh Kế hoạch**, cùng nhóm `registType` (chưa mở nên chưa thấy `value`;
+   lần crawl lại 2026-11-12 trang vẫn chỉ có 1 ô `KH`).
    Lần tải đầu trang gọi `btnRegistType_Click('KH')` → `GET /DangKyHocPhan/DanhSachHocPhan?typeId=KH` → `#cnDanhSachHP`.
 2. **Chương trình đào tạo** = `<select id="ddlStudyPrograms">`, mỗi ngành 1 option (SV 2 ngành có 2 option, vd `25XXX00`,
    `25YYY00 - N2`). Bấm radio hoặc đổi chương trình → `GetDanhSachHP()` →
@@ -39,6 +41,9 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
    - Radio chọn lớp: `name="theory" id="{id base64}" onclick="btnGetChildOfThis('{mã LHP}')"`, **`disabled` khi lớp đầy**.
    - Lớp con (thực hành) nằm trong dòng `tr-of-{mã LHP}`, bấm radio thì hiện ra.
    - Nút Đăng ký: `doSubmit()` gom id các radio đã chọn vào `#chk_hidden` (`id1|id2|`), rồi `btnRegist_Click(false,'','KH')`.
+   - `btnRegist_Click(acceptConflict, classStudyUnitConflictId, registType)`, `XuLyTrungLich(data)`, `btnGetChildOfThis(id)`
+     và URL `DangKy` nằm trong `<script>` **của chính response bảng lớp** (không có ở trang chủ hay `functionapp.js`).
+     Trang chủ chỉ định nghĩa `GetDanhSachHP`, `GetClassStudyUnit`, `btnRegistType_Click`, `GetClassStudyUnitRegisted`, `ConfirmDelete`.
 5. **Đăng ký**: `GET /DangKyHocPhan/DangKy?Hide={id}|&acceptConflict=false&classStudyUnitConflictId=&RegistType=KH` → JSON
    `{State, Obj, Msg, Obj1}`.
    - `State && Obj == true` → thành công (`Msg: "Đăng ký thành công."`), trang `alert`, ẩn bảng lớp, tải `KetQuaDangKy/0`. Không chuyển trang.
