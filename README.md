@@ -169,6 +169,7 @@ chỉ mở bảng lớp và gửi lệnh đăng ký, nghỉ giữa các học ph
 - `dkhp-auto.user.js`: bản Tampermonkey, **sinh tự động** từ `dkhp-auto.js` (chỉ thêm khối `==UserScript==`).
   Sửa code ở `dkhp-auto.js` rồi chạy `node build-userscript.js`; test báo lỗi nếu hai file lệch nhau.
 - `dkhp-auto.test.js`: kiểm tra các hàm xử lý dữ liệu. Chạy: `node dkhp-auto.test.js`.
+- Bố cục code, bất biến an toàn, quy trình sửa/test: `docs/ARCHITECTURE.md` (đọc trước khi sửa).
 - Kiến trúc trang và các endpoint đã khảo sát: `docs/SITEMAP.md`; sơ đồ: `graphify-out/graph.html`.
 - Luồng đăng ký của trang: `DanhSachHocPhan` → `DanhSachLopHocPhan` (form có radio từng lớp) →
   `GET /DangKyHocPhan/DangKy?Hide={id}|&acceptConflict=false&classStudyUnitConflictId=&RegistType={loại}` → JSON `{State, Obj, Msg, Obj1}`.
