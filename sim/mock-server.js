@@ -9,6 +9,8 @@ window.__installMock = (tpl) => {
     // lệnh đăng ký ENG03 được server xử lý nhưng trả 502 (không được gửi lại mù)
     creds: { u: 'sv_test', p: 'pw_test' }, loggedIn: true, expireAt: 30, downAt: 12, downLeft: 3, hangOnce: true, engAmbiguous: true,
     logins: [], getCount: 0,
+    // Ngoài kế hoạch (NKH): ô radio cạnh "Kế hoạch" (như trang thật), danh sách "Chưa đến thời hạn" tới GET thứ nkhOpenAt
+    nkhOpenAt: 40, programReqs: [],
     // Kết quả đăng ký có sẵn: 1 lớp đã HỦY (nền đỏ, không được tính) + 1 lớp khác của học phần LAW09
     preRows: '<tr style="background-color:red"><td>Lý thuyết</td><td class="hidden-xs">261POL01A01</td><td>hủy</td></tr>' +
       '<tr style="background-color:"><td>Lý thuyết</td><td class="hidden-xs">261LAW09A01</td><td>x</td></tr>' });
@@ -19,8 +21,9 @@ window.__installMock = (tpl) => {
   const classes = {
     SU_FIN17:
       row('C_FIN17A03', '261FIN17A03', 80, 80) + // đầy
-      row('C_FIN17A05', '261FIN17A05', 80, 60, ` <a href="javascript:void(0)" onclick="btnGetChildOfThis('C_FIN17A05')">[TH]</a>`) +
-      `<tr id="tr-of-C_FIN17A05" style="display:none"><td colspan="10"><table><thead><tr><th>Chọn</th><th>Loại</th><th>Mã LHP</th><th>Giới hạn</th><th>SLĐK</th></tr></thead><tbody>
+      // như trang thật (2026-11-12): radio gọi btnGetChildOfThis('<mã LHP>'), dòng lớp con có id tr-of-<mã LHP>
+      row('C_FIN17A05', '261FIN17A05', 80, 60).replace('id="C_FIN17A05"', `id="C_FIN17A05" onclick="btnGetChildOfThis('261FIN17A05')"`) +
+      `<tr id="tr-of-261FIN17A05" style="display:none"><td colspan="10"><table><thead><tr><th>Chọn</th><th>Loại</th><th>Mã LHP</th><th>Giới hạn</th><th>SLĐK</th></tr></thead><tbody>
         <tr><td>${radio('C_FIN17T01')}</td><td>Thực hành</td><td>261FIN17T01</td><td>40</td><td>40</td></tr>
         <tr><td>${radio('C_FIN17T02')}</td><td>Thực hành</td><td>261FIN17T02</td><td>40</td><td>12</td></tr></tbody></table></td></tr>` +
       row('C_FIN17A07', '261FIN17A07', 80, 10),
@@ -32,6 +35,8 @@ window.__installMock = (tpl) => {
     POL01: row('C_POL01A01', '261POL01A01', 80, 5),   // đang có dòng HỦY trong kết quả -> vẫn phải đăng ký
     LAW09: row('C_LAW09A02', '261LAW09A02', 80, 5),   // đã có 261LAW09A01 -> không được gửi đăng ký
     // lớp thực hành đứng riêng cùng bảng (không có tr-of); server bắt buộc kèm 1 lớp thực hành
+    'Enc+MKT10/A==': row('C_MKT10A01', '261MKT10A01', 60, 60) + row('C_MKT10A02', '261MKT10A02', 60, 30), // NKH: A01 đầy
+    'Enc+DS05/A==': row('C_DS05A01', '261DS05A01', 50, 10), // HP của chương trình thứ 2 (ngành 2)
     SU_ACT01: row('C_ACT01A03', '261ACT01A03', 80, 20) + row('C_ACT01T01', '261ACT01T01', 40, 10, '', 'Thực hành') +
       row('C_ACT01T02', '261ACT01T02', 40, 5, '', 'Thực hành'),
   };
@@ -41,19 +46,29 @@ window.__installMock = (tpl) => {
     <tr><td>2</td><td>LAW02</td><td><a href="javascript:void(0)" onclick="GetClassStudyUnit('SU_LAW02','Luật kinh tế','1')">Luật kinh tế</a></td><td>3</td><td>1</td></tr>
     <tr><td>3</td><td>ACT01</td><td><a href="javascript:void(0)" onclick="GetClassStudyUnit('SU_DECOY','Nguyên lý kế toán (khóa cũ)','1')">Nguyên lý kế toán (khóa cũ)</a></td><td>3</td><td>1</td></tr>
     <tr><td>4</td><td>ACT01</td><td><a href="javascript:GetClassStudyUnit('SU_ACT01','Nguyên lý kế toán, (CLC)')">Nguyên lý kế toán</a></td><td>3</td><td>3</td></tr>
-    </tbody></table></div></fieldset>`;
+    </tbody></table></div></fieldset>`.replace(/,'1'\)/g, ",'KH')");
+  const hpRow = (code, id, name, type) => `<fieldset><legend><b>${type === 'NKH' ? 'Ngoài kế hoạch' : 'Kế hoạch'}</b></legend><div id="DanhSachLop"><table class="table table-hover"><thead><tr><th>STT</th><th>Mã học phần</th><th>Tên học phần</th><th>STC</th><th>Số lượng LHP</th><th></th></tr></thead><tbody>
+    <tr><td>1</td><td>${code}</td><td>${name}</td><td>3.0</td><td>2</td><td><a href="javascript:GetClassStudyUnit('${id}','${name}','${type}')"><b>[Đăng ký]</b></a></td></tr></tbody></table></div></fieldset>`;
+  const nkhList = hpRow('MKT10A', 'Enc+MKT10/A==', 'Marketing căn bản', 'NKH');
+  const prog2List = hpRow('DS05A', 'Enc+DS05/A==', 'Học máy', 'KH');
+  const nkhOpen = () => S.getCount >= S.nkhOpenAt;
   // dựng theo trang /Login/index thật
   const loginPage = (err) => `<!DOCTYPE html><html><head><title>Đăng nhập</title></head><body><form method="post">
     <input type="text" class="form-control" required placeholder="Tên đăng nhập" name="username" id="username" />
     <input type="password" class="form-control" required placeholder="Mật khẩu" name="password" id="password" onkeypress="searchKeyPress(event);" />
     <div class="loginbox-forgot"><span style="color:red">${err}</span></div>
     <input type="submit" class="btn btn-primary btn-block" value="Đăng nhập" onclick="ValidateUser()" /></form></body></html>`;
+  // trang chủ lúc cổng mở (HTML thật đã xóa thông tin cá nhân) + ô radio Ngoài kế hoạch cạnh Kế hoạch
+  const homePage = () => tpl.homeOpen.replace('<span style="margin-right:10px">Kế hoạch</span>',
+    '<span style="margin-right:10px">Kế hoạch</span> <input name="registType" style="padding:0px!important;height:12px !important" type="radio" id="NKH" value="NKH" onclick="GetDanhSachHP()"> <span style="margin-right:10px">Ngoài kế hoạch</span>');
   const json = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const html = (t, status = 200) => new Response(t, { status, headers: { 'Content-Type': 'text/html' } });
 
   function register(q) {
     const hide = q.get('Hide') || '', accept = q.get('acceptConflict');
     if (accept !== 'false') S.violations.push('acceptConflict=' + accept + ' (không được tự chấp nhận trùng lịch)');
+    if (!q.get('RegistType')) S.violations.push('DangKy thiếu RegistType (trang thật gửi hình thức đăng ký, vd KH)');
+    if (q.get('RegistType') && q.get('RegistType') !== S.lastType) S.violations.push(`RegistType=${q.get('RegistType')} khác hình thức bảng lớp đang mở (${S.lastType})`);
     const ids = hide.split('|').filter(Boolean);
     const list = S.lastBody || '';
     if (!ids.length || ids.some((id) => !list.includes(`id="${id}"`))) return json({ State: false, Obj: 0, Msg: 'Bạn chưa mở danh sách lớp của học phần này' });
@@ -70,6 +85,9 @@ window.__installMock = (tpl) => {
       S.registered.push('261ACT01A03', '261ACT01T01');
       return json({ State: true, Obj: true, Msg: 'Đăng ký thành công 261ACT01A03 + 261ACT01T01' });
     }
+    if (ids[0] === 'C_MKT10A01') S.violations.push('gửi đăng ký lớp đã đầy 261MKT10A01');
+    if (ids[0] === 'C_MKT10A02') { S.registered.push('261MKT10A02'); return json({ State: true, Obj: true, Msg: 'Đăng ký thành công.' }); }
+    if (ids[0] === 'C_DS05A01') { S.registered.push('261DS05A01'); return json({ State: true, Obj: true, Msg: 'Đăng ký thành công.' }); }
     if (ids[0] === 'C_MKT05A01') return json({ State: true, Obj: false, Msg: 'Vượt quá số tín chỉ tối đa cho phép' });
     if (ids[0] === 'C_ECO01A02') return json({ State: true, Obj: false, Msg: 'Đăng ký thất bại' });
     if (ids[0] === 'C_LAW09A02') { S.violations.push('gửi đăng ký LAW09 dù đã có lớp khác của học phần'); return json({ State: true, Obj: false, Msg: 'Bạn đã đăng ký học phần này' }); }
@@ -101,7 +119,7 @@ window.__installMock = (tpl) => {
       S.logins.push(ok);
       if (!ok) return html(loginPage('Tên đăng nhập hoặc mật khẩu không đúng'));
       S.loggedIn = true;
-      return html(tpl.home); // như redirect về trang chủ
+      return html(homePage()); // như redirect về trang chủ
     }
     if (!S.loggedIn) return html(loginPage('')); // hết phiên: server trả thẳng trang đăng nhập
     if (p !== '/DangKyHocPhan/DangKy') {
@@ -115,13 +133,29 @@ window.__installMock = (tpl) => {
     }
     if (p === '/') {
       if (S.gateOnce) { S.gateOnce = false; return html(gate); }
-      return html(tpl.home.replace('<div id="cnDanhSachHP">', '<input type="radio" name="registType" value="1" onclick="btnRegistType_Click(1)"><div id="cnDanhSachHP">'));
+      return html(homePage());
     }
-    if (p === '/DangKyHocPhan/DanhSachHocPhan') return html(S.closedPolls-- > 0 ? tpl.closedHP : hpList);
+    const typeId = q.get('typeId');
+    if (p === '/DangKyHocPhan/DanhSachHocPhan' || p === '/DangKyHocPhan/GetDanhSachHP') {
+      if (!['KH', 'NKH'].includes(typeId)) S.violations.push('typeId lạ: ' + typeId);
+      // trang chỉ gọi DanhSachHocPhan lúc tải đầu (btnRegistType_Click('KH')); ô radio gọi GetDanhSachHP(typeId, chương trình)
+      if (p === '/DangKyHocPhan/DanhSachHocPhan') {
+        if (typeId === 'NKH') { S.violations.push('gọi DanhSachHocPhan cho NKH (trang không gọi)'); return html('not found', 404); }
+        return html(S.closedPolls-- > 0 ? tpl.closedHP : hpList);
+      }
+      const pg = q.get('studyProgramId');
+      S.programReqs.push(typeId + ':' + pg);
+      if (!['25XXX00', '25YYY00 - N2'].includes(pg)) S.violations.push('studyProgramId sai: ' + pg);
+      if (typeId === 'NKH') return html(nkhOpen() ? (pg === '25XXX00' ? nkhList : hpRow('', '', '', 'NKH').replace(/<tbody>[\s\S]*<\/tbody>/, '<tbody></tbody>')) : tpl.closedHP);
+      if (S.closedPolls > 0) { S.closedPolls--; return html(tpl.closedHP); } // cổng đóng rồi mở
+      return html(pg === '25YYY00 - N2' ? prog2List : hpList);
+    }
     if (p === '/DangKyHocPhan/DanhSachLopHocPhan') {
       if (S.err503 > 0) { S.err503--; return html('Service Unavailable', 503); } // server quá tải 1 lần
-      S.lastList = q.get('id');
-      if (S.lastList === 'SU_ACT01' && q.get('registType') !== '1') S.violations.push('registType sai cho SU_ACT01: ' + q.get('registType'));
+      S.lastList = (q.get('id') || '').replace(/ /g, '+');
+      S.lastType = q.get('registType');
+      if (S.lastList === 'SU_ACT01' && q.get('registType') !== 'KH') S.violations.push('registType sai cho SU_ACT01: ' + q.get('registType'));
+      if (S.lastList === 'Enc+MKT10/A==' && q.get('registType') !== 'NKH') S.violations.push('registType sai cho MKT10A: ' + q.get('registType'));
       let body = classes[S.lastList] || '';
       if (S.lastList === 'ENG03') body = row('C_ENG03A01', '261ENG03A01', 40, ++S.engLoads <= 2 ? 40 : 39); // đầy 2 lần đầu, sau đó trống 1 chỗ
       S.lastBody = body;

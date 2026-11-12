@@ -12,6 +12,7 @@ rd = lambda p: open(D + p, encoding="utf-8").read()
 tpl = {
     # HTML thật của trang, đã xóa thông tin cá nhân (MSSV, họ tên, lớp đã đăng ký)
     "home": rd("sim/fixtures/home.html"),
+    "homeOpen": rd("sim/fixtures/home-open.html"),  # trang chủ lúc cổng mở (2026-11-12), đã xóa thông tin cá nhân
     "closedHP": rd("sim/fixtures/closed-hp.html"),
     "classList": rd("sim/fixtures/class-list.html"),
     "ketqua": rd("sim/fixtures/ketqua.html"),
@@ -40,8 +41,8 @@ g = lambda i: SR + ".getElementById('" + i + "')"
 # 1) nhập file CSV mẫu qua đúng ô chọn file
 js("(inp=>{const dt=new DataTransfer(); dt.items.add(new File([window.__csv],'mau-dang-ky.csv',{type:'text/csv'})); inp.files=dt.files; inp.dispatchEvent(new Event('change'));})(" + g('csv') + "); 1")
 time.sleep(0.5)
-# 2) thêm các học phần kịch bản bằng ô nhập
-js(g('lhp') + ".value='261ACT01A03 261ACT01T02 261MKT05A01 261ECO01A02 261LAW09A02 261POL01A01 261ENG03A01'; " + g('add') + ".click(); 1")
+# 2) thêm các học phần kịch bản bằng ô nhập; 261XYZ99A01 = mã không tồn tại đứng trước ACT01: không được làm hỏng các học phần sau
+js(g('lhp') + ".value='261XYZ99A01 261MKT10A01 261MKT10A02 261DS05A01 261ACT01A03 261ACT01T02 261MKT05A01 261ECO01A02 261LAW09A02 261POL01A01 261ENG03A01'; " + g('add') + ".click(); 1")
 # 3) thử chống chạy trùng tab: giả lập tab khác đang giữ khóa -> bấm Đăng ký phải bị từ chối
 js("window.__fakeTab=new BroadcastChannel('dkhp'); __fakeTab.onmessage=e=>{ if(e.data==='ping') __fakeTab.postMessage('pong'); }; localStorage.setItem('dkhp_lock', JSON.stringify({id:'other-tab', at: Date.now()})); " + g('go') + ".click(); 1")
 time.sleep(1.2)
@@ -72,7 +73,7 @@ print("=== TIÊU ĐỀ TAB ===", res["title"])
 reqs = res["sim"]["reqs"]
 reg = [r for r in reqs if r.startswith("/DangKyHocPhan/DangKy ")]
 print("=== REQUEST: %d tổng, %d đăng ký ===" % (len(reqs), len(reg)))
-for k in ["MKT05", "ECO01", "LAW09", "POL01", "ENG03", "LAW02", "FIN17A03"]:
+for k in ["MKT10A01", "MKT10A02", "DS05", "MKT05", "ECO01", "LAW09", "POL01", "ENG03", "LAW02", "FIN17A03"]:
     print("  DangKy chứa %s: %d" % (k, sum(k in r for r in reg)))
 print("=== TÀI KHOẢN ===", acc_msg, "| lần đăng nhập (đúng/sai):", res["sim"]["logins"])
 cnt = lambda pre: sum(r.startswith(pre) for r in reqs)
@@ -80,6 +81,7 @@ print("=== THEO LOẠI === trang chủ /: %d, DanhSachHocPhan: %d, DanhSachLopHo
     sum(r == "/" for r in reqs), cnt("/DangKyHocPhan/DanhSachHocPhan"), cnt("/DangKyHocPhan/DanhSachLopHocPhan"),
     cnt("/DangKyHocPhan/KetQuaDangKy/0"), cnt("/DangKyHocPhan/KetQuaDangKy/1"), cnt("POST /Login")))
 print("=== ĐÃ ĐĂNG KÝ (mock) ===", res["sim"]["registered"])
+print("=== CHƯƠNG TRÌNH ĐÃ ĐỌC (GetDanhSachHP) ===", sorted(set(res["sim"]["programReqs"])), "| số lần:", len(res["sim"]["programReqs"]))
 print("=== PHIẾU ĐĂNG KÝ (tự xuất) ===", js("JSON.stringify(window.__dl)"))
 print("=== VI PHẠM ===", res["sim"]["violations"] or "không có")
 open(D + "sim/last-log.txt", "w", encoding="utf-8").write(res["log"])

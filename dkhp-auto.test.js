@@ -39,6 +39,17 @@ assert.strictEqual(h.hpFromLhp('FIN17'), null);
 }
 // lỗi thật bắt được khi giả lập: định nghĩa hàm trong trang chủ không phải loại đăng ký
 assert.deepStrictEqual(h.typeIdsFrom('function btnRegistType_Click(typeId) { } <a onclick="btnRegistType_Click(3)"> <a onclick="btnRegistType_Click(\'CLC\')">'), ['3', 'CLC']);
+{ // cổng thật 2026-11-12: hình thức trong menu (TypeID=KH, sau này Ngoài kế hoạch) + ô chọn chương trình đào tạo (2 ngành)
+  const home = require('fs').readFileSync(__dirname + '/sim/fixtures/home-open.html', 'utf8');
+  assert.deepStrictEqual(h.typeIdsFrom(home), ['KH']);
+  assert.deepStrictEqual(h.typeIdsFrom(home + '<li><a href="/DangKyHocPhan?TypeID=NKH">Ngoài kế hoạch</a></li>'), ['KH', 'NKH']);
+  // Ngoài kế hoạch = ô radio cạnh Kế hoạch (cùng name=registType, onclick GetDanhSachHP)
+  assert.deepStrictEqual(h.typeIdsFrom(home.replace('<span style="margin-right:10px">Kế hoạch</span>',
+    '<span>Kế hoạch</span> <input name="registType" type="radio" id="NKH" value="NKH" onclick="GetDanhSachHP()"> <span>Ngoài kế hoạch</span>')), ['KH', 'NKH']);
+  assert.deepStrictEqual(h.programsFrom(home), ['25XXX00', '25YYY00 - N2']);
+  assert.deepStrictEqual(h.programsFrom('<div>không có ô chọn</div>'), []);
+  assert.strictEqual(h.parseUnitCall(`javascript:GetClassStudyUnit('Xq7k+ZN/3U=','Tiếng Anh III','KH')`).id, 'Xq7k+ZN/3U=');
+}
 { // parseUnitCall không giả định dạng id
   assert.deepStrictEqual(h.parseUnitCall(`GetClassStudyUnit('SU_ACT01','Nguyên lý kế toán')`), { id: 'SU_ACT01', registType: null });
   assert.deepStrictEqual(h.parseUnitCall(`javascript:GetClassStudyUnit("a(b)", "Tên (CLC), x", "2")`), { id: 'a(b)', registType: '2' });

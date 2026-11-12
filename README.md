@@ -133,6 +133,8 @@ bạn bấm Đăng ký lần đầu — hãy chọn *Cho phép* để được b
 | Bạn đã có lớp khác của cùng học phần | Không đăng ký thêm, báo |
 | Không tìm thấy mã lớp / lỗi không rõ | Thử tối đa 5 lần rồi báo |
 | Sai mật khẩu, hết thời hạn đăng ký | Dừng script và báo |
+| Lớp thuộc hình thức chưa mở (vd **Ngoài kế hoạch** mở sau Kế hoạch) | Không bỏ cuộc: chờ (bảng ghi "chờ hình thức … mở cổng"), tự thấy hình thức mới trong menu trang (đọc lại tối đa 10 giây/lần) rồi đăng ký với đúng hình thức đó |
+| Bạn học 2 ngành (2 chương trình đào tạo) | Script đọc danh sách học phần của **mọi** chương trình trong ô "Chương trình đào tạo", không chỉ chương trình mặc định |
 | Script đang chạy ở tab khác | Từ chối chạy để tránh đăng ký trùng |
 
 Khi chạy xong, khung Thông báo và log có **bảng tổng kết** từng học phần: ✔ thành công hoặc ✘ kèm lý do.
@@ -169,7 +171,18 @@ chỉ mở bảng lớp và gửi lệnh đăng ký, nghỉ giữa các học ph
 - `dkhp-auto.test.js`: kiểm tra các hàm xử lý dữ liệu. Chạy: `node dkhp-auto.test.js`.
 - Kiến trúc trang và các endpoint đã khảo sát: `docs/SITEMAP.md`; sơ đồ: `graphify-out/graph.html`.
 - Luồng đăng ký của trang: `DanhSachHocPhan` → `DanhSachLopHocPhan` (form có radio từng lớp) →
-  `GET /DangKyHocPhan/DangKy?Hide={id}|&acceptConflict=false&classStudyUnitConflictId=&RegistType=` → JSON `{State, Obj, Msg, Obj1}`.
+  `GET /DangKyHocPhan/DangKy?Hide={id}|&acceptConflict=false&classStudyUnitConflictId=&RegistType={loại}` → JSON `{State, Obj, Msg, Obj1}`.
+- Đã kiểm chứng trên cổng thật (HK02 2026-2027, 2026-11-12): loại đăng ký là chuỗi (`KH` = Kế hoạch); id học phần và id
+  radio lớp là chuỗi mã hóa base64 (có `+ / =`), script nối thẳng vào URL y như trang; mã HP trên trang có chữ cuối
+  (`ACT01A`, lớp `262ACT01A03`); lớp con nằm trong dòng `tr-of-{mã LHP}` (radio gọi `btnGetChildOfThis('{mã LHP}')`);
+  học phần đã đăng ký không còn trong danh sách HP. Đăng ký thành công trả `Msg: "Đăng ký thành công."`.
+- Hình thức đăng ký: menu "Đăng ký học phần" có link `/DangKyHocPhan?TypeID={loại}` cho từng hình thức đang mở (2026-11-12 chỉ có `KH`).
+  Danh sách HP theo chương trình: `GET /DangKyHocPhan/GetDanhSachHP?typeId={loại}&studyProgramId={giá trị ô #ddlStudyPrograms}`.
+  **Ngoài kế hoạch chưa mở, chưa thấy trang thật**: script và `sim/` giả định nó là một `TypeID` nữa trên cùng module
+  (`DanhSachHocPhan`/`DanhSachLopHocPhan`/`DangKy` với `RegistType` = loại đó). Các endpoint `DangKiNgoaiKeHoach/...` trong
+  `functionapp.js` là của bộ PSC dùng chung, trên HVNH trả 404.
+- **Chốt an toàn:** đăng ký lớp khác của học phần đã có thì server *chuyển lớp*. Script không gửi nếu Kết quả đăng ký đã có
+  bất kỳ lớp nào của học phần đó (so theo mã và theo chính bảng lớp của học phần).
   Thành công: trang `alert(Msg)`, ẩn bảng lớp, tải `KetQuaDangKy/0` (bản RAM, server tự nạp lại khi đăng ký thành công) — không chuyển trang.
   Script dùng `/0` mỗi lượt và chỉ đọc `/1` (DB) khi lệnh đăng ký không rõ kết quả hoặc vừa đăng nhập lại.
 - Đăng nhập: `POST /Login/index` (form `username`, `password`; không captcha, không token). Sai thì trả lại trang đăng nhập, lỗi trong `.loginbox-forgot span`.
@@ -179,7 +192,9 @@ chỉ mở bảng lớp và gửi lệnh đăng ký, nghỉ giữa các học ph
   lớp chống tải, cổng đóng rồi mở, chạy trùng tab, mất phiên rồi tự đăng nhập lại, web trả 502 liên tục, request treo (timeout),
   lệnh đăng ký đã xử lý nhưng trả 502 (không được gửi lại), sai mật khẩu, dán ở trang đăng nhập, tự xuất phiếu (PDF giả),
   tab tải lại giữa lượt (tự chạy tiếp, khóa của bản đã chết được nhận lại ngay), hỏi trước khi rời trang khi đang chạy,
-  web lỗi -> mở tab mới, tab mới nhận lượt và tab cũ tự dừng (bản Tampermonkey).
+  web lỗi -> mở tab mới, tab mới nhận lượt và tab cũ tự dừng (bản Tampermonkey), mã lớp không tồn tại đứng trước
+  không làm hỏng các học phần sau, Ngoài kế hoạch mở muộn (id mã hóa có `+ / =`), học phần chỉ có ở chương trình thứ 2.
+  Trang chủ lúc cổng mở dựng từ HTML thật: `sim/fixtures/home-open.html` (đã xóa MSSV, họ tên, mã chương trình, lớp đã đăng ký).
 - Xuất phiếu: `GET /DangKyHocPhan/InKetQuaDangKy` (link có thuộc tính `download`) trả **ảnh JPEG** (`image/jpeg`, ~110 KB,
   815×650, không có `Content-Disposition`; đã kiểm chứng 2026-11-07). Script đặt đuôi theo nội dung thật (nhận dạng byte đầu)
   rồi mới tới `Content-Type`.

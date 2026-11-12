@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DKHP Auto — đăng ký học phần HVNH
 // @namespace    dkhp-auto
-// @version      1.2.0
+// @version      1.3.0
 // @description  Tự đăng ký học phần trên regist.hvnh.edu.vn; tự mở khi vào trang và tự chạy tiếp sau khi tab tải lại
 // @match        https://regist.hvnh.edu.vn/*
 // @run-at       document-idle
@@ -26,7 +26,7 @@
  * Luồng của trang (khảo sát 2026-11-07):
  *   DanhSachHocPhan?typeId -> GetClassStudyUnit(id,name,registType) -> DanhSachLopHocPhan?id&registType
  *   -> form "Frm": mỗi lớp 1 radio (id = mã nội bộ lớp); nút Đăng ký: doSubmit() gom "id|" vào Hide
- *   -> GET /DangKyHocPhan/DangKy?Hide=id|&acceptConflict=false&classStudyUnitConflictId=&RegistType=
+ *   -> GET /DangKyHocPhan/DangKy?Hide=id|&acceptConflict=false&classStudyUnitConflictId=&RegistType=KH
  *   -> JSON {State, Obj, Msg, Obj1}: State&&Obj==true = thành công; !State&&Obj==1 = trùng lịch (Obj1 = lớp trùng).
  */
 (() => {
@@ -87,7 +87,14 @@
     for (const m of html.matchAll(/btnRegistType_Click\(\s*(?:['"](\w+)['"]|(\d+))\s*\)/g)) ids.add(m[1] || m[2]);
     for (const m of html.matchAll(/name=["']?registType["']?[^>]*value=["']?(\w+)/g)) ids.add(m[1]);
     for (const m of html.matchAll(/value=["']?(\w+)["']?[^>]*name=["']?registType/g)) ids.add(m[1]);
+    // menu "Đăng ký học phần" liệt kê mọi hình thức đang mở: /DangKyHocPhan?TypeID=KH (Kế hoạch), sau này Ngoài kế hoạch...
+    for (const m of html.matchAll(/\/DangKyHocPhan\?TypeID=(\w+)/gi)) ids.add(m[1]);
     return [...ids];
+  };
+  // Các chương trình đào tạo (ô #ddlStudyPrograms): SV học 2 ngành có 2 chương trình, mỗi chương trình 1 danh sách HP riêng
+  const programsFrom = (html) => {
+    const sel = String(html).match(/<select[^>]*id=["']?ddlStudyPrograms[\s\S]*?<\/select>/i)?.[0] || '';
+    return [...sel.matchAll(/<option[^>]*value=["']([^"']*)["']/gi)].map((m) => m[1].replace(/&amp;/g, '&')).filter(Boolean);
   };
   const isGate = (t) => t.length < 2000 && /^\s*<script>var _\$/.test(t) && /\.cookie/.test(t);
   // Lấy chuỗi cookie mà trang chặn yêu cầu trình duyệt đặt (giải mã \xNN nếu có)
@@ -150,7 +157,7 @@
     return `phieu-dang-ky-${date}.${ext}`;
   };
   if (typeof module !== 'undefined') {
-    module.exports = { lastNum, parseUnitCall, isFull, typeIdsFrom, isGate, gateCookie, hpFromLhp, parseCsvTargets, interpretRegister, isCompanionType, mentionsCompanion, classifyFail, isLoginPage, loginError, portalState, slipName, sniffType };
+    module.exports = { lastNum, parseUnitCall, isFull, typeIdsFrom, programsFrom, isGate, gateCookie, hpFromLhp, parseCsvTargets, interpretRegister, isCompanionType, mentionsCompanion, classifyFail, isLoginPage, loginError, portalState, slipName, sniffType };
     return;
   }
 
@@ -299,26 +306,39 @@
   // (typeId sai thường trả bảng rỗng mà không kèm thông báo — không được nhầm là cổng mở).
   // Giảm tải: trang chủ chỉ đọc 1 lần; khi cổng đã mở thì giữ danh sách HP (hpLists) và id bảng lớp từng HP (units),
   // mỗi lượt chỉ còn: 1 Kết quả đăng ký + mỗi học phần 1 bảng lớp + 1 lệnh đăng ký. Bộ nhớ đệm bị xóa khi không tìm thấy lớp.
-  let regTypes = null, openIds = null;
+  let regTypes = null, openIds = null, programs = [], typesAt = 0, initTypes = new Set();
   const hpLists = new Map(), units = new Map();
-  const resetOpen = () => { openIds = null; hpLists.clear(); };
+  const closedTypes = new Set(); // hình thức đăng ký đang "Chưa đến thời hạn" (vd Ngoài kế hoạch mở sau Kế hoạch)
+  const resetOpen = () => { openIds = null; hpLists.clear(); listsStale = false; };
+  let listsStale = false;
   async function typeIds() {
     if (openIds) return openIds;
-    let ids = regTypes;
-    if (!ids) {
+    // trang chủ: đọc lại tối đa 10s/lần, để thấy hình thức mới mở giữa chừng (trang thêm ô radio Ngoài kế hoạch cạnh Kế hoạch)
+    if (!regTypes || Date.now() - typesAt > 10000) {
       const home = await get('/').catch((e) => { if (e.fatal || killed) throw e; return document.documentElement.outerHTML; });
+      typesAt = Date.now();
       const fromPage = typeIdsFrom(home);
-      if (fromPage.length) regTypes = fromPage;
-      ids = fromPage.length ? fromPage : FALLBACK_TYPE_IDS;
+      regTypes = fromPage.length ? fromPage : null;
+      programs = programsFrom(home);
+      initTypes = new Set([...home.matchAll(/btnRegistType_Click\(\s*(?:['"](\w+)['"]|(\d+))\s*\)/g)].map((m) => m[1] || m[2]));
     }
+    const ids = regTypes || FALLBACK_TYPE_IDS;
     let ended = 0;
+    closedTypes.clear();
+    const hasRows = (html) => html.includes('GetClassStudyUnit') || toDoc(html).querySelector('tbody tr td:not([colspan])');
+    // Làm y như trang: bấm radio hình thức (Kế hoạch / Ngoài kế hoạch...) hoặc đổi ô chương trình = GetDanhSachHP(typeId, chương trình);
+    // DanhSachHocPhan?typeId chỉ là lần tải đầu của trang (btnRegistType_Click) -> chỉ dùng khi trang không có ô chương trình.
+    // Đọc mọi chương trình: SV học 2 ngành có môn chỉ nằm ở chương trình thứ 2.
     for (const id of ids) {
-      const html = await get(`/DangKyHocPhan/DanhSachHocPhan?typeId=${id}`);
-      const st = portalState(html);
-      if (st === 'ended') ended++;
-      if (!st && (html.includes('GetClassStudyUnit') || toDoc(html).querySelector('tbody tr td:not([colspan])'))) hpLists.set(id, html);
+      const parts = [];
+      for (const pg of programs) parts.push(await get(`/DangKyHocPhan/GetDanhSachHP?typeId=${id}&studyProgramId=${encodeURIComponent(pg)}`));
+      if (!parts.some((h) => portalState(h) || hasRows(h)) && (!programs.length || initTypes.has(id))) parts.push(await get(`/DangKyHocPhan/DanhSachHocPhan?typeId=${id}`));
+      const open = parts.filter((h) => !portalState(h) && hasRows(h));
+      if (open.length) hpLists.set(id, open.join(' '));
+      else if (parts.some((h) => portalState(h) === 'closed')) closedTypes.add(id);
+      else if (parts.length && parts.every((h) => portalState(h) === 'ended')) ended++;
     }
-    if (hpLists.size) return (openIds = ids);
+    if (hpLists.size) return (openIds = ids.filter((id) => hpLists.has(id)));
     if (ended && ended === ids.length) throw fatal('Đã hết thời hạn đăng ký học phần');
     return null;
   }
@@ -339,14 +359,16 @@
         const call = parseUnitCall(src);
         if (!call) continue;
         const u = { id: call.id, registType: call.registType ?? typeId, how: `danh sách HP (typeId ${typeId})` };
-        (rowCells(tr).some((c) => c.toUpperCase() === HP) ? exact : loose).push(u);
+        // mã HP trên trang có thể thêm 1 chữ cuối: lớp 262ACT01A03 thuộc HP "ACT01A" (khóa gom lớp của script là ACT01)
+        (rowCells(tr).some((c) => { c = c.toUpperCase(); return c === HP || (c.length === HP.length + 1 && c.startsWith(HP) && /[A-Z]$/.test(c)); }) ? exact : loose).push(u);
       }
     }
     const all = [...exact, ...loose, ...ids.map((typeId) => ({ id: hp, registType: typeId, how: `id = mã HP (typeId ${typeId})` }))];
     const seen = new Set();
     return all.filter((u) => { const k = u.id + '|' + u.registType; return !seen.has(k) && seen.add(k); });
   }
-  const classListUrl = (u) => `/DangKyHocPhan/DanhSachLopHocPhan?id=${encodeURIComponent(u.id)}&registType=${encodeURIComponent(u.registType)}`;
+  // id thật là chuỗi base64 (+ / =): nối thẳng vào URL y như GetClassStudyUnit của trang, không mã hóa lại (đã kiểm chứng 2026-11-12)
+  const classListUrl = (u) => `/DangKyHocPhan/DanhSachLopHocPhan?id=${u.id}&registType=${u.registType}`;
 
   // Mở bảng lớp với từng ứng viên; chỉ nhận bảng THẬT SỰ chứa lớp cần (wanted = null: có ít nhất 1 lớp) -> tự kiểm chứng id đúng.
   // Trả về ngay khi khớp, nên bảng vừa mở cũng là học phần server đang giữ trong phiên (bắt buộc trước khi gọi DangKy).
@@ -366,7 +388,9 @@
       if (u === known) units.delete(hp);
       await sleep(300);
     }
-    resetOpen(); // không thấy: lượt sau đọc lại danh sách HP (có thể trang vừa đổi)
+    // không thấy: lượt SAU đọc lại danh sách HP (có thể trang vừa đổi). Không xóa ngay: các học phần còn lại của lượt này vẫn cần
+    // danh sách (id thật là chuỗi mã hóa, chỉ lấy được từ danh sách) — xóa ngay thì 1 mã sai làm hỏng mọi học phần phía sau.
+    listsStale = true;
     return null;
   }
 
@@ -404,7 +428,8 @@
     const rank = (rows) => rows.filter((r) => !r.full && rid(r))
       .sort((a, b) => (prefer.indexOf(a.lhp) + 1 || 1e9) - (prefer.indexOf(b.lhp) + 1 || 1e9));
     const main = radio.id + '|';
-    const child = doc.getElementById('tr-of-' + radio.id);
+    const childKey = (radio.getAttribute('onclick') || '').match(/btnGetChildOfThis\(\s*['"]([^'"]+)/)?.[1] || radio.id;
+    const child = doc.getElementById('tr-of-' + childKey);
     if (child) {
       const subs = rank(readClasses(child, null));
       if (!subs.length) return { err: 'không còn lớp con (thực hành) trống' };
@@ -417,11 +442,12 @@
     return { how: 'chỉ lớp chính', plans: [{ hide: main }] };
   }
 
-  async function sendRegister(hide, acceptConflict = false, conflictId = '') {
+  // URL y như btnRegist_Click của trang: Hide = id radio + "|" nối thẳng, RegistType = hình thức của bảng lớp đang mở (vd KH)
+  async function sendRegister(hide, registType, acceptConflict = false, conflictId = '') {
     let t;
     try {
-      t = await get(`/DangKyHocPhan/DangKy?Hide=${encodeURIComponent(hide)}&acceptConflict=${acceptConflict}` +
-        `&classStudyUnitConflictId=${encodeURIComponent(conflictId ?? '')}&RegistType=`, { once: true, timeout: REGISTER_TIMEOUT_MS });
+      t = await get(`/DangKyHocPhan/DangKy?Hide=${hide}&acceptConflict=${acceptConflict}` +
+        `&classStudyUnitConflictId=${conflictId ?? ''}&RegistType=${registType ?? ''}`, { once: true, timeout: REGISTER_TIMEOUT_MS });
     } catch (e) { needDb = true; throw e; } // không rõ server đã xử lý chưa -> lượt sau đối chiếu DB trước khi gửi lại
     try { return interpretRegister(JSON.parse(t)); } catch { return { kind: 'error', msg: 'phản hồi lạ: ' + t.slice(0, 150) }; }
   }
@@ -470,10 +496,15 @@
     const doc = await classListDoc(t.hp, ids, t.lhp, tried);
     if (!doc) {
       log(`"${t.hp}": không mở được bảng lớp chứa ${t.lhp.join(', ')}. Đã thử:\n  ` + (tried.join('\n  ') || 'không có ứng viên'));
-      if (bump('hp:' + t.hp) >= MAX_UNKNOWN_FAILS) giveUp(t, `không tìm thấy lớp ${t.lhp.join(', ')} — kiểm tra lại mã lớp`);
+      if (closedTypes.size) { waitN++; setStatus(t, `chưa thấy lớp — chờ hình thức ${[...closedTypes].join(', ')} mở cổng`); return false; }
+      if (bump('hp:' + t.hp) >= MAX_UNKNOWN_FAILS) giveUp(t, `không tìm thấy lớp ${t.lhp.join(', ')} — kiểm tra lại mã lớp (lớp Ngoài kế hoạch: đợi trang có ô Ngoài kế hoạch rồi bấm Đăng ký lại)`);
       else setStatus(t, 'chưa thấy lớp, thử lại');
       return false;
     }
+    // Chốt an toàn: đăng ký lớp khác của học phần đã có = server CHUYỂN lớp cũ sang lớp mới -> tuyệt đối không gửi.
+    // So trên chính bảng lớp của học phần (kể cả lớp con), không dựa vào việc đoán mã HP từ mã lớp.
+    const mineHere = readClasses(doc, null).find((r) => mine.codes.has(r.lhp));
+    if (mineHere) { giveUp(t, `bạn đã có lớp ${mineHere.lhp} của học phần này — không đăng ký thêm (sẽ bị chuyển lớp)`); return false; }
     const found = readClasses(doc, t.lhp);
     // Lớp người dùng ghi thuộc loại đi kèm (vd Thực hành) chỉ dùng làm lớp kèm, trừ khi học phần chỉ có loại đó
     const mains = found.filter((c) => !isCompanionType(c.loai));
@@ -495,7 +526,7 @@
       for (const [i, p] of h.plans.entries()) {
         hide = p.hide;
         log(`→ Đăng ký ${c.lhp}${p.with ? ' + ' + p.with : ''}`);
-        res = await sendRegister(hide);
+        res = await sendRegister(hide, doc.unit?.registType);
         // chỉ chuyển phương án khi server nói về lớp đi kèm; lỗi khác (đầy, hết hạn...) thì dừng ở lớp này
         if (res.kind !== 'fail' || !mentionsCompanion(res.msg) || i === h.plans.length - 1) break;
         log(`  server: ${res.msg} → thử phương án khác`);
@@ -505,13 +536,13 @@
         log(`${c.lhp} trùng lịch: ${res.msg}`);
         if (!ALLOW_CONFLICT) { blocked.add(c.lhp); notify('fail', `${c.lhp} trùng lịch, đã bỏ qua lớp này: ${res.msg}`); continue; }
         log('  ALLOW_CONFLICT = true → vẫn đăng ký');
-        res = await sendRegister(hide, true, res.conflictId);
+        res = await sendRegister(hide, doc.unit?.registType, true, res.conflictId);
       }
       log(`  server: ${res.msg || res.kind}`);
       // Luôn đối chiếu Kết quả đăng ký: không phụ thuộc vào ý nghĩa chính xác của State/Obj
       if (res.kind === 'ok' || (await myClasses()).has(c.lhp)) {
         setStatus(t, '✔ ' + c.lhp);
-        notify('ok', `Đã đăng ký ${c.lhp}`);
+        notify('ok', `Đã đăng ký ${c.lhp}`); fresh++;
         return true;
       }
       if (res.kind === 'ok') log('  ⚠ server báo thành công nhưng Kết quả đăng ký chưa có lớp này');
@@ -530,6 +561,8 @@
     return false;
   }
 
+  let fresh = 0; // số lớp vừa đăng ký được trong lượt này
+  let waitN = 0;  // số học phần đang chờ hình thức chưa mở trong lượt này
   const pending = () => TARGETS.filter((t) => !done.has(t) && !failed.has(t));
 
   // Khóa chống chạy trùng ở nhiều tab (mỗi tab gửi request riêng -> gấp đôi tải, có thể đăng ký trùng)
@@ -593,7 +626,7 @@
     if (onLoginPage && !cred) return notify('fail', 'Bạn đang ở trang đăng nhập: nhập tên đăng nhập + mật khẩu ở mục "Tài khoản" rồi bấm Đăng nhập');
     try { if (window.Notification?.permission === 'default') Notification.requestPermission(); } catch {}
     running = looping = true;
-    [done, blocked, failed, tries, warned].forEach((s) => s.clear());
+    [done, blocked, failed, tries, warned].forEach((s) => s.clear()); fresh = 0;
     resetOpen(); units.clear(); needDb = true;
     holdLock(); render();
     log('Bắt đầu.');
@@ -601,6 +634,8 @@
     while (running && pending().length) {
       holdLock();
       try {
+        if (listsStale) resetOpen();
+        waitN = 0;
         const ids = await typeIds();
         if (!ids) { log('Chưa mở cổng đăng ký, chờ...'); pending().forEach((t) => setStatus(t, 'chờ mở cổng')); await sleep(WAIT_CLOSED_MS); continue; }
         const mine = await myClasses(needDb); // 1 lần cho cả lượt, không phải mỗi học phần 1 lần
@@ -626,7 +661,8 @@
         if (e.fatal) { notify('fail', e.message + '. Script đã dừng.'); fatalStop = true; break; }
         log('Lỗi:', e.message);
       }
-      if (running && pending().length) await sleep(RETRY_MS);
+      // mọi học phần còn lại đều đang chờ hình thức chưa mở -> giãn nhịp như lúc chờ mở cổng
+      if (running && pending().length) await sleep(waitN && waitN >= pending().length ? WAIT_CLOSED_MS : RETRY_MS);
     }
     const stoppedByUser = !running;
     running = looping = false; dropLock(); render();
@@ -636,7 +672,7 @@
     const bad = TARGETS.filter((t) => !done.has(t));
     notify(bad.length ? 'fail' : 'ok', `Kết thúc: thành công ${done.size}/${TARGETS.length} học phần.` +
       (bad.length ? ` Chưa đăng ký được: ${bad.map((t) => t.hp).join(', ')} (xem lý do trong bảng).` : ''));
-    if (uiState.autoSlip && done.size && !killed) await exportSlip();
+    if (uiState.autoSlip && fresh && !killed) await exportSlip(); // chỉ khi lượt này có lớp mới: tránh tải phiếu trùng
   }
 
   // Xuất phiếu đăng ký = link "Xuất phiếu đăng ký" của trang (GET /DangKyHocPhan/InKetQuaDangKy), tải qua get() để
