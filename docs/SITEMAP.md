@@ -80,3 +80,8 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
 - Danh sách HP: `GetDanhSachHP` cho mọi hình thức × mọi chương trình; `DanhSachHocPhan` chỉ khi trang không có ô chương trình.
 - Bảng lớp → chọn lớp còn chỗ theo thứ tự ưu tiên → `DangKy` với `RegistType` của bảng lớp đang mở, `acceptConflict=false`.
 - Chốt an toàn: Kết quả đăng ký đã có lớp nào của học phần (theo mã hoặc theo chính bảng lớp) thì không gửi.
+- Lớp đầy = SLĐK ≥ giới hạn trên (`10-50` → 50) **hoặc** radio `disabled` (trang khóa radio lớp đầy).
+- Tự đổi lớp (bật sẵn, tắt được): mọi lớp đã ghi của học phần đầy / trùng lịch → đăng ký lớp chính khác **cùng bảng lớp** còn chỗ,
+  theo thứ tự trang. Chạy sau chốt an toàn, nên không bao giờ đụng học phần đã có lớp.
+- Săn chỗ: không còn lớp nào có chỗ (kể cả học phần chỉ 1 lớp) → mỗi lượt chỉ đọc lại `KetQuaDangKy/0` + bảng lớp, cách nhau
+  `huntSec` giây (người dùng chọn 2–60, mặc định 3); có chỗ là gửi `DangKy` ngay.
