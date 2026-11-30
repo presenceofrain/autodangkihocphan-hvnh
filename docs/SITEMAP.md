@@ -2,7 +2,8 @@
 
 Crawl lần 1 ngày 2026-11-07 (cổng HK01 2026-2027 đang đóng). Kiểm chứng lại trên **cổng đang mở** ngày 2026-11-12
 (HK02 2026-2027, hình thức Kế hoạch), có đăng ký thật 1 lớp. Crawl lại (chỉ đọc) cùng ngày: mọi mục dưới đây khớp,
-`functionapp.js` không đổi so với lần 1. Mã chương trình / mã lớp dưới đây là mẫu.
+`functionapp.js` không đổi so với lần 1. Crawl lại (chỉ đọc) 2026-11-30: đã có radio Ngoài kế hoạch `HB`,
+bảng lớp vẫn cùng cấu trúc, `functionapp.js` vẫn không đổi. Mã chương trình / mã lớp dưới đây là mẫu.
 
 Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Bootstrap). `functionapp.js` định nghĩa `AddressUrl` = origin.
 
@@ -26,14 +27,16 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
 
 ## Luồng đăng ký học phần (trang `/`, đã kiểm chứng khi cổng mở)
 1. **Hình thức đăng ký** = radio `name="registType"`: `value="KH"` "Kế hoạch" (onclick `GetDanhSachHP()`).
-   "Ngoài kế hoạch" là **một radio nữa ngay cạnh Kế hoạch**, cùng nhóm `registType` (chưa mở nên chưa thấy `value`;
-   lần crawl lại 2026-11-12 trang vẫn chỉ có 1 ô `KH`).
+   "Ngoài kế hoạch" = radio `value="HB"` (id `HB`), **đứng trước** Kế hoạch, cùng nhóm `registType`, cũng gọi `GetDanhSachHP()`
+   (thấy lần đầu khi crawl 2026-11-30; `KH` vẫn là ô `checked`). Danh sách HB: `<legend>Ngoài kế hoạch</legend>`, link
+   `GetClassStudyUnit('{id}','{tên}','HB')`; bảng lớp giống hệt KH, nút Đăng ký gọi `btnRegist_Click(false,'','HB')`.
+   Giới hạn lớp có thể dạng `0-75`; lớp đầy thì radio `disabled` (đã thấy ở 4 bảng lớp HB).
    Lần tải đầu trang gọi `btnRegistType_Click('KH')` → `GET /DangKyHocPhan/DanhSachHocPhan?typeId=KH` → `#cnDanhSachHP`.
 2. **Chương trình đào tạo** = `<select id="ddlStudyPrograms">`, mỗi ngành 1 option (SV 2 ngành có 2 option, vd `25XXX00`,
    `25YYY00 - N2`). Bấm radio hoặc đổi chương trình → `GetDanhSachHP()` →
    `GET /DangKyHocPhan/GetDanhSachHP?typeId={radio đang chọn}&studyProgramId={option}`. Môn của ngành 2 chỉ có trong danh sách ngành 2.
 3. **Danh sách HP** (`<fieldset><legend>Kế hoạch</legend>`): nhóm "Bắt buộc"..., cột STT, Mã học phần (vd `ENG03A`), Tên, STC,
-   Số lượng LHP, link `[Đăng ký]` = `javascript:GetClassStudyUnit('{id base64}','{tên}','KH')`.
+   Số lượng LHP, link `[Đăng ký]` = `javascript:GetClassStudyUnit('{id base64}','{tên}','{KH|HB}')`.
    **Học phần đã đăng ký không còn trong danh sách.**
 4. **Bảng lớp**: `GetClassStudyUnit` → `GET /DangKyHocPhan/DanhSachLopHocPhan?id={id}&registType=KH` → `#cnDanhSachLHP`.
    `<form name="Frm">`, legend "Học phần: {tên}", cột: Chọn, Loại, Mã LHP, Lớp sinh hoạt, Giới hạn (`10-50`), SLĐK, GV,

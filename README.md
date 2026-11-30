@@ -182,10 +182,10 @@ chỉ mở bảng lớp và gửi lệnh đăng ký, nghỉ giữa các học ph
   radio lớp là chuỗi mã hóa base64 (có `+ / =`), script nối thẳng vào URL y như trang; mã HP trên trang có chữ cuối
   (`ACT01A`, lớp `262ACT01A03`); lớp con nằm trong dòng `tr-of-{mã LHP}` (radio gọi `btnGetChildOfThis('{mã LHP}')`);
   học phần đã đăng ký không còn trong danh sách HP. Đăng ký thành công trả `Msg: "Đăng ký thành công."`.
-- Hình thức đăng ký: menu "Đăng ký học phần" có link `/DangKyHocPhan?TypeID={loại}` cho từng hình thức đang mở (2026-11-12 chỉ có `KH`).
+- Hình thức đăng ký: radio `registType` trên trang (`HB` = Ngoài kế hoạch, `KH` = Kế hoạch; `HB` thấy lần đầu 2026-11-30).
   Danh sách HP theo chương trình: `GET /DangKyHocPhan/GetDanhSachHP?typeId={loại}&studyProgramId={giá trị ô #ddlStudyPrograms}`.
-  **Ngoài kế hoạch chưa mở, chưa thấy trang thật**: script và `sim/` giả định nó là một `TypeID` nữa trên cùng module
-  (`DanhSachHocPhan`/`DanhSachLopHocPhan`/`DangKy` với `RegistType` = loại đó). Các endpoint `DangKiNgoaiKeHoach/...` trong
+  Ngoài kế hoạch (`HB`) dùng chung module với Kế hoạch (`GetDanhSachHP`/`DanhSachLopHocPhan`/`DangKy` với `RegistType=HB`),
+  đã kiểm chứng trên trang thật; `sim/` giả lập đúng radio `HB` đứng trước `KH`. Các endpoint `DangKiNgoaiKeHoach/...` trong
   `functionapp.js` là của bộ PSC dùng chung, trên HVNH trả 404.
 - **Chốt an toàn:** đăng ký lớp khác của học phần đã có thì server *chuyển lớp*. Script không gửi nếu Kết quả đăng ký đã có
   bất kỳ lớp nào của học phần đó (so theo mã và theo chính bảng lớp của học phần).

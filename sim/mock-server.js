@@ -9,7 +9,7 @@ window.__installMock = (tpl) => {
     // lệnh đăng ký ENG03 được server xử lý nhưng trả 502 (không được gửi lại mù)
     creds: { u: 'sv_test', p: 'pw_test' }, loggedIn: true, expireAt: 30, downAt: 12, downLeft: 3, hangOnce: true, engAmbiguous: true,
     logins: [], getCount: 0,
-    // Ngoài kế hoạch (NKH): ô radio cạnh "Kế hoạch" (như trang thật), danh sách "Chưa đến thời hạn" tới GET thứ nkhOpenAt
+    // Ngoài kế hoạch (HB): ô radio cạnh "Kế hoạch" (như trang thật), danh sách "Chưa đến thời hạn" tới GET thứ nkhOpenAt
     nkhOpenAt: 40, programReqs: [],
     // săn chỗ / đổi lớp (bảng lớp THẬT class-list-open.html): HNT07A02 đầy tới lần tải thứ huntOpenAt; ONE03 chỉ có 1 lớp
     huntLoads: [], huntOpenAt: 4, oneLoads: 0, fullCodes: new Set(),
@@ -49,9 +49,9 @@ window.__installMock = (tpl) => {
     <tr><td>3</td><td>ACT01</td><td><a href="javascript:void(0)" onclick="GetClassStudyUnit('SU_DECOY','Nguyên lý kế toán (khóa cũ)','1')">Nguyên lý kế toán (khóa cũ)</a></td><td>3</td><td>1</td></tr>
     <tr><td>4</td><td>ACT01</td><td><a href="javascript:GetClassStudyUnit('SU_ACT01','Nguyên lý kế toán, (CLC)')">Nguyên lý kế toán</a></td><td>3</td><td>3</td></tr>
     </tbody></table></div></fieldset>`.replace(/,'1'\)/g, ",'KH')");
-  const hpRow = (code, id, name, type) => `<fieldset><legend><b>${type === 'NKH' ? 'Ngoài kế hoạch' : 'Kế hoạch'}</b></legend><div id="DanhSachLop"><table class="table table-hover"><thead><tr><th>STT</th><th>Mã học phần</th><th>Tên học phần</th><th>STC</th><th>Số lượng LHP</th><th></th></tr></thead><tbody>
+  const hpRow = (code, id, name, type) => `<fieldset><legend><b>${type === 'HB' ? 'Ngoài kế hoạch' : 'Kế hoạch'}</b></legend><div id="DanhSachLop"><table class="table table-hover"><thead><tr><th>STT</th><th>Mã học phần</th><th>Tên học phần</th><th>STC</th><th>Số lượng LHP</th><th></th></tr></thead><tbody>
     <tr><td>1</td><td>${code}</td><td>${name}</td><td>3.0</td><td>2</td><td><a href="javascript:GetClassStudyUnit('${id}','${name}','${type}')"><b>[Đăng ký]</b></a></td></tr></tbody></table></div></fieldset>`;
-  const nkhList = hpRow('MKT10A', 'Enc+MKT10/A==', 'Marketing căn bản', 'NKH');
+  const nkhList = hpRow('MKT10A', 'Enc+MKT10/A==', 'Marketing căn bản', 'HB');
   const prog2List = hpRow('DS05A', 'Enc+DS05/A==', 'Học máy', 'KH');
   const nkhOpen = () => S.getCount >= S.nkhOpenAt;
   // dựng theo trang /Login/index thật
@@ -60,9 +60,9 @@ window.__installMock = (tpl) => {
     <input type="password" class="form-control" required placeholder="Mật khẩu" name="password" id="password" onkeypress="searchKeyPress(event);" />
     <div class="loginbox-forgot"><span style="color:red">${err}</span></div>
     <input type="submit" class="btn btn-primary btn-block" value="Đăng nhập" onclick="ValidateUser()" /></form></body></html>`;
-  // trang chủ lúc cổng mở (HTML thật đã xóa thông tin cá nhân) + ô radio Ngoài kế hoạch cạnh Kế hoạch
-  const homePage = () => tpl.homeOpen.replace('<span style="margin-right:10px">Kế hoạch</span>',
-    '<span style="margin-right:10px">Kế hoạch</span> <input name="registType" style="padding:0px!important;height:12px !important" type="radio" id="NKH" value="NKH" onclick="GetDanhSachHP()"> <span style="margin-right:10px">Ngoài kế hoạch</span>');
+  // trang chủ lúc cổng mở (HTML thật đã xóa thông tin cá nhân) + ô radio Ngoài kế hoạch (value HB) đứng TRƯỚC Kế hoạch như trang thật (crawl 2026-11-30)
+  const homePage = () => tpl.homeOpen.replace(/<input[^>]*name="registType"/,
+    (m) => '<input name="registType" style="padding:0px!important;height:12px !important" type="radio" id="HB" value="HB" onclick="GetDanhSachHP()"> <span style="margin-right:10px">Ngoài kế hoạch</span> ' + m);
   // Bảng lớp thật: SLĐK theo cnt; lớp đầy (SLĐK >= giới hạn trên) thì radio bị khóa như trang thật. only = chỉ giữ các nhóm này
   const realTable = (hp, cnt, only) => {
     let t = tpl.classListOpen.replace(/\{\{HP\}\}/g, hp);
@@ -159,16 +159,16 @@ window.__installMock = (tpl) => {
     }
     const typeId = q.get('typeId');
     if (p === '/DangKyHocPhan/DanhSachHocPhan' || p === '/DangKyHocPhan/GetDanhSachHP') {
-      if (!['KH', 'NKH'].includes(typeId)) S.violations.push('typeId lạ: ' + typeId);
+      if (!['KH', 'HB'].includes(typeId)) S.violations.push('typeId lạ: ' + typeId);
       // trang chỉ gọi DanhSachHocPhan lúc tải đầu (btnRegistType_Click('KH')); ô radio gọi GetDanhSachHP(typeId, chương trình)
       if (p === '/DangKyHocPhan/DanhSachHocPhan') {
-        if (typeId === 'NKH') { S.violations.push('gọi DanhSachHocPhan cho NKH (trang không gọi)'); return html('not found', 404); }
+        if (typeId === 'HB') { S.violations.push('gọi DanhSachHocPhan cho NKH (trang không gọi)'); return html('not found', 404); }
         return html(S.closedPolls-- > 0 ? tpl.closedHP : hpList);
       }
       const pg = q.get('studyProgramId');
       S.programReqs.push(typeId + ':' + pg);
       if (!['25XXX00', '25YYY00 - N2'].includes(pg)) S.violations.push('studyProgramId sai: ' + pg);
-      if (typeId === 'NKH') return html(nkhOpen() ? (pg === '25XXX00' ? nkhList : hpRow('', '', '', 'NKH').replace(/<tbody>[\s\S]*<\/tbody>/, '<tbody></tbody>')) : tpl.closedHP);
+      if (typeId === 'HB') return html(nkhOpen() ? (pg === '25XXX00' ? nkhList : hpRow('', '', '', 'HB').replace(/<tbody>[\s\S]*<\/tbody>/, '<tbody></tbody>')) : tpl.closedHP);
       if (S.closedPolls > 0) { S.closedPolls--; return html(tpl.closedHP); } // cổng đóng rồi mở
       return html(pg === '25YYY00 - N2' ? prog2List : hpList);
     }
@@ -177,7 +177,7 @@ window.__installMock = (tpl) => {
       S.lastList = (q.get('id') || '').replace(/ /g, '+');
       S.lastType = q.get('registType');
       if (S.lastList === 'SU_ACT01' && q.get('registType') !== 'KH') S.violations.push('registType sai cho SU_ACT01: ' + q.get('registType'));
-      if (S.lastList === 'Enc+MKT10/A==' && q.get('registType') !== 'NKH') S.violations.push('registType sai cho MKT10A: ' + q.get('registType'));
+      if (S.lastList === 'Enc+MKT10/A==' && q.get('registType') !== 'HB') S.violations.push('registType sai cho MKT10A: ' + q.get('registType'));
       const hunt = { HNT07: () => (S.huntLoads.push(Date.now()), realTable('261HNT07', { A01: 50, A02: S.huntLoads.length >= S.huntOpenAt ? 49 : 50, A03: 20, A04: 30 })),
         SWP05: () => realTable('261SWP05', { A01: 50, A02: 50, A03: 40, A04: 10 }),
         OWN04: () => realTable('261OWN04', { A01: 50, A02: 30, A03: 10, A04: 5 }),
