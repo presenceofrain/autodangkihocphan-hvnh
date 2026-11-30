@@ -393,7 +393,8 @@
         const code = ((iCode >= 0 ? c[iCode] : c.join(' ').match(LHP_RE)?.[0]) || '').toUpperCase(); // dòng gộp ô (bảng lớp con) có ít ô hơn
         const lhp = want ? want.find((w) => (iCode >= 0 ? code === w : tr.textContent.toUpperCase().includes(w))) : code.match(LHP_RE)?.[0];
         if (!lhp) continue;
-        out.push({ lhp, tr, full: iLim >= 0 && iCnt >= 0 && isFull(c[iLim], c[iCnt]), loai: iType >= 0 ? c[iType] || '' : '' });
+        const locked = !!tr.querySelector('input[type=radio]')?.disabled; // trang thật khóa radio của lớp đã đầy
+        out.push({ lhp, tr, full: locked || (iLim >= 0 && iCnt >= 0 && isFull(c[iLim], c[iCnt])), loai: iType >= 0 ? c[iType] || '' : '' });
       }
     }
     return want ? out.sort((a, b) => want.indexOf(a.lhp) - want.indexOf(b.lhp)) : out;
@@ -493,60 +494,95 @@
     // Lớp người dùng ghi thuộc loại đi kèm (vd Thực hành) chỉ dùng làm lớp kèm, trừ khi học phần chỉ có loại đó
     const mains = found.filter((c) => !isCompanionType(c.loai));
     const classes = (mains.length ? mains : found).filter((c) => !blocked.has(c.lhp));
-    if (!classes.length) { giveUp(t, `không còn lớp nào đăng ký được (${found.map((c) => c.lhp).join(', ')})`); return false; }
+    // Lớp dự phòng tự động: lớp chính khác CÙNG học phần (cùng bảng lớp này), theo thứ tự của trang. Chỉ dùng khi mọi lớp
+    // người dùng ghi đã hết chỗ / trùng lịch (chốt an toàn ở trên đã loại học phần bạn đang có lớp).
+    const alts = uiState.swap === false ? [] : readClasses(doc, null).filter((r) => !t.lhp.includes(r.lhp) && !blocked.has(r.lhp)
+      && !isCompanionType(r.loai) && !r.tr.parentElement.closest('[id^="tr-of-"]'));
+    if (!classes.length && !alts.length) { giveUp(t, `không còn lớp nào đăng ký được (${found.map((c) => c.lhp).join(', ')})`); return false; }
 
-    let full = 0;
+    let full = 0, waiting = 0;
     for (const c of classes) {
-      if (c.full) { log(`${c.lhp} đã đầy, thử lớp tiếp theo`); full++; continue; }
-      const h = hidePlans(doc, c.tr, t.lhp);
-      if (h.err) {
-        log(`${c.lhp}: ${h.err}. HTML dòng:`, c.tr.outerHTML.slice(0, 600));
-        if (/lớp con/.test(h.err)) full++;
-        else if (bump(c.lhp) >= MAX_UNKNOWN_FAILS) { blocked.add(c.lhp); notify('fail', `${c.lhp}: ${h.err} — bỏ qua lớp này`); }
-        continue;
-      }
-      setStatus(t, 'đang đăng ký ' + c.lhp);
-      let res, hide;
-      for (const [i, p] of h.plans.entries()) {
-        hide = p.hide;
-        log(`→ Đăng ký ${c.lhp}${p.with ? ' + ' + p.with : ''}`);
-        res = await sendRegister(hide, doc.unit?.registType);
-        // chỉ chuyển phương án khi server nói về lớp đi kèm; lỗi khác (đầy, hết hạn...) thì dừng ở lớp này
-        if (res.kind !== 'fail' || !mentionsCompanion(res.msg) || i === h.plans.length - 1) break;
-        log(`  server: ${res.msg} → thử phương án khác`);
-        await sleep(600);
-      }
-      if (res.kind === 'conflict') {
-        log(`${c.lhp} trùng lịch: ${res.msg}`);
-        if (!ALLOW_CONFLICT) { blocked.add(c.lhp); notify('fail', `${c.lhp} trùng lịch, đã bỏ qua lớp này: ${res.msg}`); continue; }
-        log('  ALLOW_CONFLICT = true → vẫn đăng ký');
-        res = await sendRegister(hide, doc.unit?.registType, true, res.conflictId);
-      }
-      log(`  server: ${res.msg || res.kind}`);
-      // Luôn đối chiếu Kết quả đăng ký: không phụ thuộc vào ý nghĩa chính xác của State/Obj
-      if (res.kind === 'ok' || (await myClasses()).has(c.lhp)) {
-        setStatus(t, '✔ ' + c.lhp);
-        notify('ok', `Đã đăng ký ${c.lhp}`); fresh++;
-        return true;
-      }
-      if (res.kind === 'ok') log('  ⚠ server báo thành công nhưng Kết quả đăng ký chưa có lớp này');
-      const why = classifyFail(res.msg);
-      if (why === 'permanent') { giveUp(t, `${c.lhp}: ${res.msg}`); return false; }
-      if (why === 'full') { full++; continue; }
-      if (why === 'transient') { setStatus(t, 'server bận, thử lại'); return false; }
-      const n = bump(c.lhp);
-      if (n >= MAX_UNKNOWN_FAILS) { blocked.add(c.lhp); notify('fail', `${c.lhp} thất bại ${n} lần (${res.msg || res.kind}) — bỏ qua lớp này`); }
-      else setStatus(t, `✘ ${c.lhp} (${n}/${MAX_UNKNOWN_FAILS}): ${res.msg || res.kind}`);
+      const r = await registerClass(t, doc, c);
+      if (r === 'ok') return true;
+      if (r === 'stop') return false;
+      if (r === 'full') full++;
+      else if (r === 'retry') waiting++;
     }
-    if (full && full === classes.length) {
-      setStatus(t, 'mọi lớp đã đầy, đang canh chỗ trống');
-      if (!warned.has(t)) { warned.add(t); notify('fail', `${t.hp}: mọi lớp (${classes.map((c) => c.lhp).join(', ')}) đã đầy — script tiếp tục canh chỗ trống`); }
+    let altFull = 0;
+    if (alts.length && !waiting) {
+      for (const c of alts) {
+        if (c.full) { altFull++; continue; }
+        log(`${t.lhp.join(', ')} không đăng ký được (hết chỗ / trùng lịch) → đổi sang ${c.lhp} cùng học phần`);
+        const r = await registerClass(t, doc, c);
+        if (r === 'ok') return true;
+        if (r === 'stop') return false;
+        if (r === 'full') altFull++;
+      }
+    }
+    // Săn chỗ: mọi lớp có thể đăng ký đều đầy -> lượt sau (sau huntSec() giây) đọc lại bảng lớp, có chỗ là gửi ngay
+    const hunted = [...classes, ...alts].filter((c) => !blocked.has(c.lhp));
+    if (hunted.length && full + altFull >= hunted.length) {
+      huntN++;
+      setStatus(t, `đang săn chỗ ${hunted.map((c) => c.lhp).join(', ')} — hỏi lại mỗi ${huntSec()} giây`);
+      if (!warned.has(t)) { warned.add(t); notify('fail', `${t.hp}: ${hunted.map((c) => c.lhp).join(', ')} đã đầy — script đang săn chỗ, có chỗ là đăng ký ngay`); }
     }
     return false;
   }
 
+  // Đăng ký 1 lớp trong bảng lớp đang mở. Trả về 'ok' | 'full' (đầy, săn tiếp) | 'conflict' (trùng lịch, đã bỏ lớp này)
+  // | 'retry' (lỗi chưa rõ, lượt sau thử lại) | 'blocked' (bỏ lớp này) | 'stop' (dừng học phần trong lượt này)
+  async function registerClass(t, doc, c) {
+    if (c.full) {
+      if (!warned.has('full:' + c.lhp)) { warned.add('full:' + c.lhp); log(`${c.lhp} đã đầy`); }
+      return 'full';
+    }
+    const h = hidePlans(doc, c.tr, t.lhp);
+    if (h.err) {
+      log(`${c.lhp}: ${h.err}. HTML dòng:`, c.tr.outerHTML.slice(0, 600));
+      if (/lớp con/.test(h.err)) return 'full';
+      if (bump(c.lhp) >= MAX_UNKNOWN_FAILS) { blocked.add(c.lhp); notify('fail', `${c.lhp}: ${h.err} — bỏ qua lớp này`); return 'blocked'; }
+      return 'retry';
+    }
+    setStatus(t, 'đang đăng ký ' + c.lhp);
+    let res, hide;
+    for (const [i, p] of h.plans.entries()) {
+      hide = p.hide;
+      log(`→ Đăng ký ${c.lhp}${p.with ? ' + ' + p.with : ''}`);
+      res = await sendRegister(hide, doc.unit?.registType);
+      // chỉ chuyển phương án khi server nói về lớp đi kèm; lỗi khác (đầy, hết hạn...) thì dừng ở lớp này
+      if (res.kind !== 'fail' || !mentionsCompanion(res.msg) || i === h.plans.length - 1) break;
+      log(`  server: ${res.msg} → thử phương án khác`);
+      await sleep(600);
+    }
+    if (res.kind === 'conflict') {
+      log(`${c.lhp} trùng lịch: ${res.msg}`);
+      if (!ALLOW_CONFLICT) { blocked.add(c.lhp); notify('fail', `${c.lhp} trùng lịch, đã bỏ qua lớp này: ${res.msg}`); return 'conflict'; }
+      log('  ALLOW_CONFLICT = true → vẫn đăng ký');
+      res = await sendRegister(hide, doc.unit?.registType, true, res.conflictId);
+    }
+    log(`  server: ${res.msg || res.kind}`);
+    // Luôn đối chiếu Kết quả đăng ký: không phụ thuộc vào ý nghĩa chính xác của State/Obj
+    if (res.kind === 'ok' || (await myClasses()).has(c.lhp)) {
+      setStatus(t, '✔ ' + c.lhp);
+      notify('ok', `Đã đăng ký ${c.lhp}`); fresh++;
+      return 'ok';
+    }
+    if (res.kind === 'ok') log('  ⚠ server báo thành công nhưng Kết quả đăng ký chưa có lớp này');
+    const why = classifyFail(res.msg);
+    if (why === 'permanent') { giveUp(t, `${c.lhp}: ${res.msg}`); return 'stop'; }
+    if (why === 'full') return 'full';
+    if (why === 'transient') { setStatus(t, 'server bận, thử lại'); return 'stop'; }
+    const n = bump(c.lhp);
+    if (n >= MAX_UNKNOWN_FAILS) { blocked.add(c.lhp); notify('fail', `${c.lhp} thất bại ${n} lần (${res.msg || res.kind}) — bỏ qua lớp này`); return 'blocked'; }
+    setStatus(t, `✘ ${c.lhp} (${n}/${MAX_UNKNOWN_FAILS}): ${res.msg || res.kind}`);
+    return 'retry';
+  }
+
   let fresh = 0; // số lớp vừa đăng ký được trong lượt này
   let waitN = 0;  // số học phần đang chờ hình thức chưa mở trong lượt này
+  let huntN = 0;  // số học phần đang săn chỗ (mọi lớp đầy) trong lượt này
+  // nhịp săn chỗ (giây) do người dùng chọn; tối thiểu 2s để không dội server
+  const huntSec = () => Math.min(60, Math.max(2, Math.round(+uiState.huntSec) || 3));
   const pending = () => TARGETS.filter((t) => !done.has(t) && !failed.has(t));
 
   // Khóa chống chạy trùng ở nhiều tab (mỗi tab gửi request riêng -> gấp đôi tải, có thể đăng ký trùng)
@@ -619,7 +655,7 @@
       holdLock();
       try {
         if (listsStale) resetOpen();
-        waitN = 0;
+        waitN = huntN = 0;
         const ids = await typeIds();
         if (!ids) { log('Chưa mở cổng đăng ký, chờ...'); pending().forEach((t) => setStatus(t, 'chờ mở cổng')); await sleep(WAIT_CLOSED_MS); continue; }
         const mine = await myClasses(needDb); // 1 lần cho cả lượt, không phải mỗi học phần 1 lần
@@ -645,8 +681,9 @@
         if (e.fatal) { notify('fail', e.message + '. Script đã dừng.'); fatalStop = true; break; }
         log('Lỗi:', e.message);
       }
-      // mọi học phần còn lại đều đang chờ hình thức chưa mở -> giãn nhịp như lúc chờ mở cổng
-      if (running && pending().length) await sleep(waitN && waitN >= pending().length ? WAIT_CLOSED_MS : RETRY_MS);
+      // mọi học phần còn lại đều đang chờ hình thức chưa mở -> giãn nhịp như lúc chờ mở cổng; chỉ còn săn chỗ -> theo nhịp săn
+      const left = pending().length;
+      if (running && left) await sleep(waitN >= left ? WAIT_CLOSED_MS : huntN && huntN + waitN >= left ? huntSec() * 1000 : RETRY_MS);
     }
     const stoppedByUser = !running;
     running = looping = false; dropLock(); render();
@@ -796,6 +833,7 @@
   .chk { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: #33414e; }
   .chk[hidden] { display: none; }
   .chk input { flex: none; width: 16px; height: 16px; margin: 0; }
+  .chk input.num { width: 56px; height: auto; padding: 3px 6px; }
   .grow { flex: 1; }
   button.b { padding: 7px 10px; border: 1px solid #c5ced8; background: #f4f7fa; border-radius: 6px; cursor: pointer; white-space: nowrap; }
   button.b:hover { background: #e6edf4; }
@@ -878,6 +916,8 @@
       <button class="b stop" id="stop">■ Dừng</button>
       <button class="b" id="scan">Xem thử</button>
     </div>
+    <label class="chk"><input type="checkbox" id="swap"> Lớp đã chọn đầy → tự đổi sang lớp khác cùng học phần</label>
+    <label class="chk">Lớp đầy thì săn chỗ: hỏi lại mỗi <input type="number" id="hunt" class="num" min="2" max="60" step="1" aria-label="Số giây giữa 2 lần hỏi lại"> giây</label>
     <div class="row">
       <label class="chk grow"><input type="checkbox" id="autoslip"> Tự xuất phiếu đăng ký khi chạy xong</label>
       <button class="b" id="slip">Xuất phiếu</button>
@@ -1089,6 +1129,10 @@
     if (u && p) { cred = { u, p }; passCred(cred); }
   };
   if (onLoginPage && GM) document.addEventListener('submit', onSiteLogin, true);
+  $$('swap').checked = uiState.swap !== false;
+  $$('swap').onchange = (e) => { uiState.swap = e.target.checked; saveUi(); };
+  $$('hunt').value = huntSec();
+  $$('hunt').onchange = (e) => { uiState.huntSec = e.target.value; e.target.value = huntSec(); saveUi(); };
   $$('autoslip').checked = !!uiState.autoSlip;
   $$('autoslip').onchange = (e) => { uiState.autoSlip = e.target.checked; saveUi(); };
   $$('slip').onclick = async () => { $$('slip').disabled = true; try { await exportSlip(); } finally { $$('slip').disabled = false; } };

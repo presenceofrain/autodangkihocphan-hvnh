@@ -104,7 +104,11 @@ Tải lại trang (F5) rồi dán lại script thì danh sách vẫn còn.
 1. Nếu cổng **chưa mở**, script kiểm tra lại khoảng mỗi 5 giây. Bạn có thể bấm chạy trước giờ mở cổng.
 2. Khi cổng mở, với từng học phần theo thứ tự ưu tiên:
    - Nếu đã có lớp trong **Kết quả đăng ký**, script bỏ qua học phần đó.
-   - Nếu lớp đã **đầy** (số đã đăng ký ≥ giới hạn), script chuyển sang lớp dự phòng.
+   - Nếu lớp đã **đầy** (số đã đăng ký ≥ giới hạn, hoặc trang khóa ô chọn lớp), script chuyển sang lớp dự phòng.
+   - **Tự đổi lớp** (ô *Lớp đã chọn đầy → tự đổi sang lớp khác cùng học phần*, bật sẵn): mọi lớp bạn ghi của học phần đều đầy
+     hoặc trùng lịch thì script đăng ký lớp **khác cùng học phần** còn chỗ (theo thứ tự trên trang). Bỏ tích nếu chỉ muốn đúng lớp đã ghi.
+   - **Săn chỗ**: không còn lớp nào có chỗ (kể cả khi học phần chỉ có 1 lớp) thì script đọc lại bảng lớp theo nhịp ô
+     *hỏi lại mỗi … giây* (mặc định 3, tối thiểu 2), thấy chỗ trống là gửi đăng ký ngay, tới khi được thì thôi.
    - Nếu còn chỗ, script gửi đúng yêu cầu như nút **Đăng ký** của trang, rồi kiểm tra lại kết quả.
    - Nếu lớp có **lớp thực hành** đi kèm, script tự chọn lớp thực hành còn chỗ. Muốn chọn lớp thực hành cụ thể,
      ghi thêm Mã LHP của lớp thực hành đó vào danh sách (cùng học phần), script sẽ ưu tiên nó; hết chỗ thì tự chọn lớp khác.
@@ -123,7 +127,8 @@ bạn bấm Đăng ký lần đầu — hãy chọn *Cho phép* để được b
 
 | Tình huống | Script làm gì |
 |---|---|
-| Mọi lớp của học phần đều đầy | Báo 1 lần, rồi **tiếp tục canh** chỗ trống |
+| Mọi lớp của học phần đều đầy | Báo 1 lần, rồi **săn chỗ**: hỏi lại theo nhịp đã chọn, có chỗ là đăng ký ngay |
+| Lớp đã ghi đầy, lớp khác cùng học phần còn chỗ | Ô *tự đổi lớp* bật: đăng ký lớp còn chỗ đó; tắt: săn đúng lớp đã ghi |
 | Bad Gateway (502/503/504), quá tải | Không dừng: thử lại nhanh (1, 2, 4, tối đa 5 giây). **Bản Tampermonkey** mở thêm 1 tab mới vào trang chủ **ngay lần lỗi đầu**: tab mới vào được thì chạy tiếp ở đó (tự nhận tài khoản, đọc lại Kết quả đăng ký trước), tab cũ tự dừng; tab mới không vào được thì tab cũ cứ chạy. Tối đa 1 tab mới / phút; tab do script mở mà bị tab mới hơn thay thì tự đóng (tab gốc của bạn giữ nguyên) |
 | Web không phản hồi (treo quá 30 giây), mất mạng | Không mở tab mới, chỉ chờ lâu dần (2, 4, 8... tối đa 30 giây) rồi thử lại cho tới khi web sống lại. Báo 1 lần khi web lỗi liên tục và báo khi web hoạt động lại |
 | Mất phiên đăng nhập (hết hạn, web khởi động lại) | Có tài khoản: tự đăng nhập lại ngầm rồi chạy tiếp. Không có: dừng và nhắc nhập tài khoản |
@@ -193,6 +198,7 @@ chỉ mở bảng lớp và gửi lệnh đăng ký, nghỉ giữa các học ph
   lớp chống tải, cổng đóng rồi mở, chạy trùng tab, mất phiên rồi tự đăng nhập lại, web trả 502 liên tục, request treo (timeout),
   lệnh đăng ký đã xử lý nhưng trả 502 (không được gửi lại), sai mật khẩu, dán ở trang đăng nhập, tự xuất phiếu (PDF giả),
   tab tải lại giữa lượt (tự chạy tiếp, khóa của bản đã chết được nhận lại ngay), hỏi trước khi rời trang khi đang chạy,
+  săn chỗ theo nhịp người dùng chọn và tự đổi lớp cùng học phần (trên bảng lớp thật `sim/fixtures/class-list-open.html`),
   web lỗi -> mở tab mới, tab mới nhận lượt và tab cũ tự dừng (bản Tampermonkey), mã lớp không tồn tại đứng trước
   không làm hỏng các học phần sau, Ngoài kế hoạch mở muộn (id mã hóa có `+ / =`), học phần chỉ có ở chương trình thứ 2.
   Trang chủ lúc cổng mở dựng từ HTML thật: `sim/fixtures/home-open.html` (đã xóa MSSV, họ tên, mã chương trình, lớp đã đăng ký).

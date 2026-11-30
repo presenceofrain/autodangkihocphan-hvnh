@@ -11,6 +11,8 @@ window.__installMock = (tpl) => {
     logins: [], getCount: 0,
     // Ngoài kế hoạch (NKH): ô radio cạnh "Kế hoạch" (như trang thật), danh sách "Chưa đến thời hạn" tới GET thứ nkhOpenAt
     nkhOpenAt: 40, programReqs: [],
+    // săn chỗ / đổi lớp (bảng lớp THẬT class-list-open.html): HNT07A02 đầy tới lần tải thứ huntOpenAt; ONE03 chỉ có 1 lớp
+    huntLoads: [], huntOpenAt: 4, oneLoads: 0, fullCodes: new Set(),
     // Kết quả đăng ký có sẵn: 1 lớp đã HỦY (nền đỏ, không được tính) + 1 lớp khác của học phần LAW09
     preRows: '<tr style="background-color:red"><td>Lý thuyết</td><td class="hidden-xs">261POL01A01</td><td>hủy</td></tr>' +
       '<tr style="background-color:"><td>Lý thuyết</td><td class="hidden-xs">261LAW09A01</td><td>x</td></tr>' });
@@ -61,6 +63,17 @@ window.__installMock = (tpl) => {
   // trang chủ lúc cổng mở (HTML thật đã xóa thông tin cá nhân) + ô radio Ngoài kế hoạch cạnh Kế hoạch
   const homePage = () => tpl.homeOpen.replace('<span style="margin-right:10px">Kế hoạch</span>',
     '<span style="margin-right:10px">Kế hoạch</span> <input name="registType" style="padding:0px!important;height:12px !important" type="radio" id="NKH" value="NKH" onclick="GetDanhSachHP()"> <span style="margin-right:10px">Ngoài kế hoạch</span>');
+  // Bảng lớp thật: SLĐK theo cnt; lớp đầy (SLĐK >= giới hạn trên) thì radio bị khóa như trang thật. only = chỉ giữ các nhóm này
+  const realTable = (hp, cnt, only) => {
+    let t = tpl.classListOpen.replace(/\{\{HP\}\}/g, hp);
+    if (only) t = t.replace(/<tbody>[\s\S]*<\/tbody>/, (b) => b.replace(/<tr>[\s\S]*?<\/tr>/g, (r) => (only.some((g) => r.includes(hp + g)) ? r : '')));
+    for (const g of ['A01', 'A02', 'A03', 'A04']) {
+      const n = cnt[g] ?? 0, isFull = n >= (g === 'A04' ? 70 : 50);
+      if (isFull) S.fullCodes.add(hp + g); else S.fullCodes.delete(hp + g);
+      t = t.replace(`{{CNT_${g}}}`, n).replace(`{{DIS_${g}}}`, isFull ? 'disabled' : '');
+    }
+    return t;
+  };
   const json = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const html = (t, status = 200) => new Response(t, { status, headers: { 'Content-Type': 'text/html' } });
 
@@ -69,9 +82,18 @@ window.__installMock = (tpl) => {
     if (accept !== 'false') S.violations.push('acceptConflict=' + accept + ' (không được tự chấp nhận trùng lịch)');
     if (!q.get('RegistType')) S.violations.push('DangKy thiếu RegistType (trang thật gửi hình thức đăng ký, vd KH)');
     if (q.get('RegistType') && q.get('RegistType') !== S.lastType) S.violations.push(`RegistType=${q.get('RegistType')} khác hình thức bảng lớp đang mở (${S.lastType})`);
-    const ids = hide.split('|').filter(Boolean);
+    const ids = hide.split('|').filter(Boolean).map((id) => id.replace(/ /g, '+')); // '+' trong query bị đọc thành dấu cách
     const list = S.lastBody || '';
     if (!ids.length || ids.some((id) => !list.includes(`id="${id}"`))) return json({ State: false, Obj: 0, Msg: 'Bạn chưa mở danh sách lớp của học phần này' });
+    const real = ids[0].match(/^Xq7k\+(261[A-Z]+\d+A0\d)\/Q==$/);
+    if (real) {
+      const code = real[1];
+      if (S.fullCodes.has(code)) { S.violations.push('gửi đăng ký lớp đang đầy ' + code); return json({ State: true, Obj: false, Msg: 'Lớp học phần đã đủ số lượng' }); }
+      if (/^261HNT07A0[34]$/.test(code)) S.violations.push('đã tắt đổi lớp nhưng vẫn đổi sang ' + code);
+      if (/^261OWN04/.test(code)) S.violations.push('đăng ký ' + code + ' dù đã có lớp 261OWN04A02 (sẽ bị chuyển lớp)');
+      S.registered.push(code);
+      return json({ State: true, Obj: true, Msg: 'Đăng ký thành công.' });
+    }
     if (ids.includes('C_FIN17A03')) S.violations.push('gửi đăng ký lớp đã đầy 261FIN17A03');
     if (ids[0] === 'C_FIN17A05') {
       if (ids[1] !== 'C_FIN17T02') return json({ State: true, Obj: false, Msg: 'Chưa chọn lớp thực hành còn chỗ' });
@@ -156,6 +178,11 @@ window.__installMock = (tpl) => {
       S.lastType = q.get('registType');
       if (S.lastList === 'SU_ACT01' && q.get('registType') !== 'KH') S.violations.push('registType sai cho SU_ACT01: ' + q.get('registType'));
       if (S.lastList === 'Enc+MKT10/A==' && q.get('registType') !== 'NKH') S.violations.push('registType sai cho MKT10A: ' + q.get('registType'));
+      const hunt = { HNT07: () => (S.huntLoads.push(Date.now()), realTable('261HNT07', { A01: 50, A02: S.huntLoads.length >= S.huntOpenAt ? 49 : 50, A03: 20, A04: 30 })),
+        SWP05: () => realTable('261SWP05', { A01: 50, A02: 50, A03: 40, A04: 10 }),
+        OWN04: () => realTable('261OWN04', { A01: 50, A02: 30, A03: 10, A04: 5 }),
+        ONE03: () => realTable('261ONE03', { A01: ++S.oneLoads >= 3 ? 48 : 50 }, ['A01']) }[S.lastList];
+      if (hunt) { S.lastBody = hunt(); return html(S.lastBody); }
       let body = classes[S.lastList] || '';
       if (S.lastList === 'ENG03') body = row('C_ENG03A01', '261ENG03A01', 40, ++S.engLoads <= 2 ? 40 : 39); // đầy 2 lần đầu, sau đó trống 1 chỗ
       S.lastBody = body;

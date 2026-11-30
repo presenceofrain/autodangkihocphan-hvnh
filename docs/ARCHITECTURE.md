@@ -13,7 +13,7 @@ Cấu trúc trang regist.hvnh.edu.vn: xem [SITEMAP.md](SITEMAP.md). Graph tri th
 | `dkhp-auto.test.js` | Test Node (`node dkhp-auto.test.js`) cho các hàm thuần + kiểm tra bản TM đồng bộ + `mau-dang-ky.csv`. |
 | `sim/mock-server.js` | Server giả (chặn `fetch` trong tab) mô phỏng cổng: đóng→mở, Bad Gateway, treo, lớp đầy, NKH, 2 chương trình. Ghi `S.violations` khi script gửi sai. |
 | `sim/run-sim.py` | Chạy sim qua browser-harness trên tab regist đã mở; in kết quả + vi phạm. |
-| `sim/fixtures/*.html` | HTML thật đã xóa thông tin cá nhân (`home-open.html` = trang chủ lúc cổng mở). |
+| `sim/fixtures/*.html` | HTML thật đã xóa thông tin cá nhân (`home-open.html` = trang chủ lúc cổng mở; `class-list-open.html` = bảng lớp thật, có ô `{{HP}}`/`{{CNT_A0n}}`/`{{DIS_A0n}}` cho mock điền). |
 | `mau-dang-ky.csv` | CSV mẫu (test đọc bản đã commit). Bản trên máy user có thể là lớp thật: **không commit**. |
 | `crawl/` | Dữ liệu khảo sát có thông tin cá nhân — gitignored, không bao giờ push. `crawl/SITEMAP.md` = bản gốc của `docs/SITEMAP.md`. |
 
@@ -28,7 +28,10 @@ Cấu trúc trang regist.hvnh.edu.vn: xem [SITEMAP.md](SITEMAP.md). Graph tri th
    `slowDown(why, fast)` (gateway: 1→5s, còn lại 2→30s), `markDown`/`markUp`, `cooldown`.
 4. **Đọc trang**: `typeIds()` (hình thức × chương trình → `hpLists`, `closedTypes`), `unitCandidates`, `classListDoc`,
    `readClasses`, `hidePlans` (chọn radio lớp + lớp con `tr-of-{LHP}`), `sendRegister`, `myClasses` (KetQuaDangKy).
-5. **Vòng đăng ký**: `tryTarget(t, ids, mine)` cho từng mục tiêu; `start()` lặp các lượt; `exportSlip()` khi có lớp mới.
+5. **Vòng đăng ký**: `tryTarget(t, ids, mine)` cho từng mục tiêu: lớp đã ghi trước, rồi (ô `swap`, `uiState.swap !== false`)
+   lớp chính khác cùng bảng lớp còn chỗ; mọi lớp đầy -> `huntN++` và lượt sau chờ `huntSec()` giây (ô `hunt`, 2–60, mặc định 3).
+   `registerClass(t, doc, c)` gửi 1 lớp, trả `ok|full|conflict|retry|blocked|stop`. `start()` lặp các lượt; `exportSlip()` khi có lớp mới.
+   `readClasses` coi radio bị khóa (`disabled`) là lớp đầy (trang thật khóa radio lớp đầy).
 6. **Nhiều tab**: khóa `dkhp_lock` + `BroadcastChannel('dkhp')`; Bad Gateway → `openFreshTab` (TM) và tab mới "nhận lượt" (`dkhp_takeover`).
 7. **Giao diện**: shadow DOM, `render()`, `notify()`, kéo thả, phím tắt; trạng thái lưu `localStorage` (`dkhp_targets`, `dkhp_ui`).
 8. **Tài khoản**: mật khẩu giữ trong RAM của tab; chỉ lưu GM khi SV tick "Ghi nhớ"; chuyển qua tab mới bằng `dkhp_cred_hop`.

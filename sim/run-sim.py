@@ -15,6 +15,7 @@ tpl = {
     "homeOpen": rd("sim/fixtures/home-open.html"),  # trang chủ lúc cổng mở (2026-11-12), đã xóa thông tin cá nhân
     "closedHP": rd("sim/fixtures/closed-hp.html"),
     "classList": rd("sim/fixtures/class-list.html"),
+    "classListOpen": rd("sim/fixtures/class-list-open.html"),  # bảng lớp thật lúc cổng mở, mã lớp đã đổi sang mẫu
     "ketqua": rd("sim/fixtures/ketqua.html"),
 }
 js("window.__tpl={};1")
@@ -146,4 +147,31 @@ else:
     js(g('user') + ".value='sv_test'; " + g('pass') + ".value='pw_test'; " + g('login') + ".click(); 1")
     time.sleep(1.5)
     print("=== TẢI LẠI KHI HẾT PHIÊN (Console) ===", reload_expired())
+# 10) săn chỗ + đổi lớp cùng học phần (bảng lớp thật). Giữ nguyên cài đặt giao diện của người dùng (dkhp_ui) sau khi xong.
+ui0 = js("localStorage.getItem('dkhp_ui')")
+js("Object.assign(window.__sim,{loggedIn:true, expireAt:1e9, downLeft:0, err503:0, gateOnce:false, hangOnce:false}); 1")
+def hunt_run(codes, swap, sec, limit=60):
+    js("DKHP.destroy(); localStorage.removeItem('dkhp_targets'); localStorage.removeItem('dkhp_lock'); sessionStorage.removeItem('dkhp_run'); window.__runDkhp(); 1")
+    js("if(" + g('swap') + ".checked!==" + ("true" if swap else "false") + ") " + g('swap') + ".click(); " + g('hunt') + ".value='" + str(sec) + "'; " + g('hunt') + ".dispatchEvent(new Event('change')); 1")
+    js(g('lhp') + ".value='" + codes + "'; " + g('add') + ".click(); " + g('go') + ".click(); 1")
+    t0 = time.time()
+    while time.time() - t0 < limit:
+        time.sleep(1)
+        if js(g('go') + ".disabled") is False: break
+    st = json.loads(js("JSON.stringify(DKHP.TARGETS.map(t=>t.hp+' -> '+(t.status||'')))"))
+    js(g('stop') + ".click(); 1"); time.sleep(1)
+    return st
+# A) tắt đổi lớp, nhịp 2s: chỉ săn đúng lớp đã chọn (HNT07A02 đầy, A03/A04 còn chỗ nhưng không được đụng)
+stA = hunt_run('261HNT07A02', False, 2)
+loads = json.loads(js("JSON.stringify(window.__sim.huntLoads)"))
+gaps = [round((b - a) / 1000, 1) for a, b in zip(loads, loads[1:])]
+print("=== SĂN CHỖ (tắt đổi lớp, mỗi 2s) ===", stA, "| số lần tải bảng lớp:", len(loads), "| khoảng cách (s):", gaps,
+      "| ô nhịp sau khi nhập:", js(g('hunt') + ".value"))
+# B) bật đổi lớp, nhịp 3s: SWP05A01 đầy -> đổi sang A03 (A02 cũng đầy); OWN04: đã có A02 -> không đụng; ONE03 chỉ 1 lớp -> săn tới khi có chỗ
+js("window.__sim.preRows += '<tr><td>Lý thuyết</td><td class=\"hidden-xs\">261OWN04A02</td><td>x</td></tr>'; window.__sim.oneLoads=0; 1")
+stB = hunt_run('261SWP05A01 261OWN04A01 261ONE03A01', True, 3)
+print("=== ĐỔI LỚP + SĂN LỚP DUY NHẤT (bật đổi lớp, mỗi 3s) ===", stB, "| lần tải ONE03:", js("window.__sim.oneLoads"))
+print("=== ĐÃ ĐĂNG KÝ (mock, toàn bộ) ===", json.loads(js("JSON.stringify(window.__sim.registered)")))
+print("=== VI PHẠM (sau săn chỗ) ===", json.loads(js("JSON.stringify(window.__sim.violations)")) or "không có")
+js("DKHP.destroy(); " + ("localStorage.setItem('dkhp_ui', " + json.dumps(ui0) + ")" if ui0 else "localStorage.removeItem('dkhp_ui')") + "; window.__runDkhp(); 1")
 js("HTMLAnchorElement.prototype.click=HTMLAnchorElement.prototype.__click; window.__uninstallMock(); DKHP.destroy(); sessionStorage.removeItem('dkhp_run'); window.__gm={}; try{localStorage.removeItem('dkhp_targets');localStorage.removeItem('dkhp_lock')}catch(e){}; 1")
