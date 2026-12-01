@@ -27,6 +27,8 @@ Cấu trúc trang regist.hvnh.edu.vn: xem [SITEMAP.md](SITEMAP.md). Graph tri th
 3. **Mạng**: `get()` (1 request mỗi lúc, qua lớp chống tải `passGate`, tự đăng nhập lại `login()`), `timedFetch`,
    `slowDown(why, fast)` (gateway: 1→5s, còn lại 2→30s), `markDown`/`markUp`, `cooldown`.
    `sleep()` hẹn giờ trong Web Worker (blob) + `setTimeout` dự phòng: tab ẩn thì Chrome giãn timer của trang, nhịp săn chỗ sẽ chậm.
+   `pace(ms)` = nghỉ có chủ đích (cooldown, giữa 2 lượt, nhịp săn, giữa phương án lớp kèm); Turbo (ô `turbo`) chia đôi.
+   Chờ khi lỗi (`slowDown`), lớp chống tải, khóa tab vẫn dùng `sleep()`: không chia đôi.
 4. **Đọc trang**: `typeIds()` (hình thức × chương trình → `hpLists`, `closedTypes`), `unitCandidates`, `classListDoc`,
    `readClasses`, `hidePlans` (chọn radio lớp + lớp con `tr-of-{LHP}`), `sendRegister`, `myClasses` (KetQuaDangKy).
 5. **Vòng đăng ký**: `tryTarget(t, ids, mine)` cho từng mục tiêu: lớp đã ghi trước, rồi (ô `swap`, `uiState.swap !== false`)

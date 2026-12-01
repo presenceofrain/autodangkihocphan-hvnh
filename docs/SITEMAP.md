@@ -92,3 +92,5 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
   `huntSec` giây (người dùng chọn 2–60, mặc định 3); có chỗ là gửi `DangKy` ngay.
   Hẹn giờ chạy trong Web Worker (blob, trang không có CSP chặn) + `setTimeout` dự phòng: tab ẩn thì Chrome giãn timer của trang,
   Worker giữ đúng nhịp (sim tab ẩn: 6–7s → ~3s với ô 2s).
+- Turbo (tùy chọn): các khoảng nghỉ có chủ đích còn một nửa (sim: săn chỗ ~2,9s → ~1,5s); vẫn 1 request mỗi lúc,
+  chờ khi server lỗi/quá tải không đổi.

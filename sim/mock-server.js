@@ -12,7 +12,7 @@ window.__installMock = (tpl) => {
     // Ngoài kế hoạch (HB): ô radio cạnh "Kế hoạch" (như trang thật), danh sách "Chưa đến thời hạn" tới GET thứ nkhOpenAt
     nkhOpenAt: 40, programReqs: [],
     // săn chỗ / đổi lớp (bảng lớp THẬT class-list-open.html): HNT07A02 đầy tới lần tải thứ huntOpenAt; ONE03 chỉ có 1 lớp
-    huntLoads: [], huntOpenAt: 4, oneLoads: 0, fullCodes: new Set(),
+    huntLoads: [], huntOpenAt: 4, oneLoads: 0, fullCodes: new Set(), turboLoads: [], // TRB08 = HNT07 nhưng chạy với Turbo
     // Kết quả đăng ký có sẵn: 1 lớp đã HỦY (nền đỏ, không được tính) + 1 lớp khác của học phần LAW09
     preRows: '<tr style="background-color:red"><td>Lý thuyết</td><td class="hidden-xs">261POL01A01</td><td>hủy</td></tr>' +
       '<tr style="background-color:"><td>Lý thuyết</td><td class="hidden-xs">261LAW09A01</td><td>x</td></tr>' });
@@ -89,7 +89,7 @@ window.__installMock = (tpl) => {
     if (real) {
       const code = real[1];
       if (S.fullCodes.has(code)) { S.violations.push('gửi đăng ký lớp đang đầy ' + code); return json({ State: true, Obj: false, Msg: 'Lớp học phần đã đủ số lượng' }); }
-      if (/^261HNT07A0[34]$/.test(code)) S.violations.push('đã tắt đổi lớp nhưng vẫn đổi sang ' + code);
+      if (/^261(HNT07|TRB08)A0[34]$/.test(code)) S.violations.push('đã tắt đổi lớp nhưng vẫn đổi sang ' + code);
       if (/^261OWN04/.test(code)) S.violations.push('đăng ký ' + code + ' dù đã có lớp 261OWN04A02 (sẽ bị chuyển lớp)');
       S.registered.push(code);
       return json({ State: true, Obj: true, Msg: 'Đăng ký thành công.' });
@@ -179,6 +179,7 @@ window.__installMock = (tpl) => {
       if (S.lastList === 'SU_ACT01' && q.get('registType') !== 'KH') S.violations.push('registType sai cho SU_ACT01: ' + q.get('registType'));
       if (S.lastList === 'Enc+MKT10/A==' && q.get('registType') !== 'HB') S.violations.push('registType sai cho MKT10A: ' + q.get('registType'));
       const hunt = { HNT07: () => (S.huntLoads.push(Date.now()), realTable('261HNT07', { A01: 50, A02: S.huntLoads.length >= S.huntOpenAt ? 49 : 50, A03: 20, A04: 30 })),
+        TRB08: () => (S.turboLoads.push(Date.now()), realTable('261TRB08', { A01: 50, A02: S.turboLoads.length >= S.huntOpenAt ? 49 : 50, A03: 20, A04: 30 })),
         SWP05: () => realTable('261SWP05', { A01: 50, A02: 50, A03: 40, A04: 10 }),
         OWN04: () => realTable('261OWN04', { A01: 50, A02: 30, A03: 10, A04: 5 }),
         ONE03: () => realTable('261ONE03', { A01: ++S.oneLoads >= 3 ? 48 : 50 }, ['A01']) }[S.lastList];

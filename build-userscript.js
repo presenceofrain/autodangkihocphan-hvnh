@@ -4,7 +4,7 @@ const fs = require('fs');
 const HEADER = `// ==UserScript==
 // @name         DKHP Auto — đăng ký học phần HVNH
 // @namespace    dkhp-auto
-// @version      1.4.1
+// @version      1.5.0
 // @description  Tự đăng ký học phần trên regist.hvnh.edu.vn; tự mở khi vào trang và tự chạy tiếp sau khi tab tải lại
 // @match        https://regist.hvnh.edu.vn/*
 // @run-at       document-idle

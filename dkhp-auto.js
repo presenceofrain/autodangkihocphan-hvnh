@@ -183,13 +183,17 @@
     timerWorker = new Worker(URL.createObjectURL(new Blob(['onmessage=(e)=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'], { type: 'text/javascript' })));
     timerWorker.onmessage = (e) => timerWaits.get(e.data)?.();
     timerWorker.onerror = () => { timerWorker = null; };
-  } catch { timerWorker = null; }
-  const sleep = (ms) => new Promise((resolve) => {
-    const d = ms + Math.random() * 500, id = ++timerSeq;
+  } catch {} // trang chặn Worker: chỉ dùng setTimeout
+  const sleep = (ms, jitter = 500) => new Promise((resolve) => {
+    const d = ms + Math.random() * jitter, id = ++timerSeq;
     const done = () => { clearTimeout(t); timerWaits.delete(id); resolve(); };
     const t = setTimeout(done, d);
     if (timerWorker) { timerWaits.set(id, done); timerWorker.postMessage([id, d]); }
   });
+  // Turbo: nghỉ giữa các bước (giữa 2 request, giữa 2 lượt, nhịp săn chỗ) còn một nửa -> nhanh gấp 2. Vẫn 1 request mỗi lúc;
+  // chờ khi server lỗi/quá tải (slowDown) và lớp chống tải KHÔNG giảm, để không dồn thêm tải lúc web đang sập.
+  let turbo = false;
+  const pace = (ms) => (turbo ? sleep(ms / 2, 250) : sleep(ms));
   let running = false;
   let killed = false; // bấm "Tắt": mọi request sau đó bị chặn ngay, kể cả giữa lượt đăng ký
   const done = new Set();
@@ -244,7 +248,7 @@
     if (ms > 8000) log(`Server chậm: ${(ms / 1000).toFixed(1)}s cho một yêu cầu`);
   }
   // Giãn nhịp theo tốc độ server: server càng chậm càng nghỉ lâu hơn giữa các yêu cầu (0,3s..3s, + nhiễu 0..0,5s)
-  const cooldown = () => sleep(Math.min(3000, 300 + lastMs / 3));
+  const cooldown = () => pace(Math.min(3000, 300 + lastMs / 3));
 
   // Tài khoản để tự đăng nhập lại: CHỈ giữ trong bộ nhớ tab này (không localStorage, không log), mất khi tải lại trang / bấm Tắt
   let cred = null;
@@ -394,7 +398,7 @@
       tried.push(`${u.how}: id=${u.id}, registType=${u.registType} → ${n} lớp khớp`);
       if (n) { units.set(hp, u); doc.unit = u; return doc; }
       if (u === known) units.delete(hp);
-      await sleep(300);
+      await pace(300);
     }
     // không thấy: lượt SAU đọc lại danh sách HP (có thể trang vừa đổi). Không xóa ngay: các học phần còn lại của lượt này vẫn cần
     // danh sách (id thật là chuỗi mã hóa, chỉ lấy được từ danh sách) — xóa ngay thì 1 mã sai làm hỏng mọi học phần phía sau.
@@ -524,31 +528,24 @@
       && !isCompanionType(r.loai) && !r.tr.parentElement.closest('[id^="tr-of-"]'));
     if (!classes.length && !alts.length) { giveUp(t, `không còn lớp nào đăng ký được (${found.map((c) => c.lhp).join(', ')})`); return false; }
 
+    // Lớp đã ghi trước; lớp dự phòng chỉ khi không lớp đã ghi nào đang chờ thử lại (lỗi chưa rõ)
     let full = 0, waiting = 0;
-    for (const c of classes) {
+    for (const [i, c] of [...classes, ...alts].entries()) {
+      const alt = i >= classes.length;
+      if (alt && waiting) break;
+      if (alt && !c.full) log(`${t.lhp.join(', ')} không đăng ký được (hết chỗ / trùng lịch) → đổi sang ${c.lhp} cùng học phần`);
       const r = await registerClass(t, doc, c);
       if (r === 'ok') return true;
       if (r === 'stop') return false;
       if (r === 'full') full++;
-      else if (r === 'retry') waiting++;
-    }
-    let altFull = 0;
-    if (alts.length && !waiting) {
-      for (const c of alts) {
-        if (c.full) { altFull++; continue; }
-        log(`${t.lhp.join(', ')} không đăng ký được (hết chỗ / trùng lịch) → đổi sang ${c.lhp} cùng học phần`);
-        const r = await registerClass(t, doc, c);
-        if (r === 'ok') return true;
-        if (r === 'stop') return false;
-        if (r === 'full') altFull++;
-      }
+      else if (r === 'retry' && !alt) waiting++;
     }
     // Săn chỗ: mọi lớp có thể đăng ký đều đầy -> lượt sau (sau huntSec() giây) đọc lại bảng lớp, có chỗ là gửi ngay
-    const hunted = [...classes, ...alts].filter((c) => !blocked.has(c.lhp));
-    if (hunted.length && full + altFull >= hunted.length) {
+    const hunted = [...classes, ...alts].filter((c) => !blocked.has(c.lhp)).map((c) => c.lhp);
+    if (hunted.length && full >= hunted.length) {
       huntN++;
-      setStatus(t, `đang săn chỗ ${hunted.map((c) => c.lhp).join(', ')} — hỏi lại mỗi ${huntSec()} giây`);
-      if (!warned.has(t)) { warned.add(t); notify('fail', `${t.hp}: ${hunted.map((c) => c.lhp).join(', ')} đã đầy — script đang săn chỗ, có chỗ là đăng ký ngay`); }
+      setStatus(t, `đang săn chỗ ${hunted.join(', ')} — hỏi lại mỗi ${turbo ? huntSec() / 2 : huntSec()} giây`);
+      if (!warned.has(t)) { warned.add(t); notify('fail', `${t.hp}: ${hunted.join(', ')} đã đầy — script đang săn chỗ, có chỗ là đăng ký ngay`); }
     }
     return false;
   }
@@ -576,7 +573,7 @@
       // chỉ chuyển phương án khi server nói về lớp đi kèm; lỗi khác (đầy, hết hạn...) thì dừng ở lớp này
       if (res.kind !== 'fail' || !mentionsCompanion(res.msg) || i === h.plans.length - 1) break;
       log(`  server: ${res.msg} → thử phương án khác`);
-      await sleep(600);
+      await pace(600);
     }
     if (res.kind === 'conflict') {
       log(`${c.lhp} trùng lịch: ${res.msg}`);
@@ -707,7 +704,7 @@
       }
       // mọi học phần còn lại đều đang chờ hình thức chưa mở -> giãn nhịp như lúc chờ mở cổng; chỉ còn săn chỗ -> theo nhịp săn
       const left = pending().length;
-      if (running && left) await sleep(waitN >= left ? WAIT_CLOSED_MS : huntN && huntN + waitN >= left ? huntSec() * 1000 : RETRY_MS);
+      if (running && left) await pace(waitN >= left ? WAIT_CLOSED_MS : huntN && huntN + waitN >= left ? huntSec() * 1000 : RETRY_MS);
     }
     const stoppedByUser = !running;
     running = looping = false; dropLock(); render();
@@ -942,6 +939,7 @@
     </div>
     <label class="chk"><input type="checkbox" id="swap"> Lớp đã chọn đầy → tự đổi sang lớp khác cùng học phần</label>
     <label class="chk">Lớp đầy thì săn chỗ: hỏi lại mỗi <input type="number" id="hunt" class="num" min="2" max="60" step="1" aria-label="Số giây giữa 2 lần hỏi lại"> giây</label>
+    <label class="chk"><input type="checkbox" id="turbo"> ⚡ Turbo: đăng ký nhanh gấp 2 (nghỉ giữa các lần gửi còn một nửa)</label>
     <div class="row">
       <label class="chk grow"><input type="checkbox" id="autoslip"> Tự xuất phiếu đăng ký khi chạy xong</label>
       <button class="b" id="slip">Xuất phiếu</button>
@@ -1157,6 +1155,8 @@
   $$('swap').onchange = (e) => { uiState.swap = e.target.checked; saveUi(); };
   $$('hunt').value = huntSec();
   $$('hunt').onchange = (e) => { uiState.huntSec = e.target.value; e.target.value = huntSec(); saveUi(); };
+  $$('turbo').checked = turbo = !!uiState.turbo;
+  $$('turbo').onchange = (e) => { uiState.turbo = turbo = e.target.checked; saveUi(); log(turbo ? '⚡ Bật Turbo: nhanh gấp 2' : 'Tắt Turbo'); };
   $$('autoslip').checked = !!uiState.autoSlip;
   $$('autoslip').onchange = (e) => { uiState.autoSlip = e.target.checked; saveUi(); };
   $$('slip').onclick = async () => { $$('slip').disabled = true; try { await exportSlip(); } finally { $$('slip').disabled = false; } };

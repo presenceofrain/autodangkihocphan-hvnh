@@ -150,9 +150,10 @@ else:
 # 10) săn chỗ + đổi lớp cùng học phần (bảng lớp thật). Giữ nguyên cài đặt giao diện của người dùng (dkhp_ui) sau khi xong.
 ui0 = js("localStorage.getItem('dkhp_ui')")
 js("Object.assign(window.__sim,{loggedIn:true, expireAt:1e9, downLeft:0, err503:0, gateOnce:false, hangOnce:false}); 1")
-def hunt_run(codes, swap, sec, limit=60):
+def hunt_run(codes, swap, sec, limit=60, turbo=False):
     js("DKHP.destroy(); localStorage.removeItem('dkhp_targets'); localStorage.removeItem('dkhp_lock'); sessionStorage.removeItem('dkhp_run'); window.__runDkhp(); 1")
     js("if(" + g('swap') + ".checked!==" + ("true" if swap else "false") + ") " + g('swap') + ".click(); " + g('hunt') + ".value='" + str(sec) + "'; " + g('hunt') + ".dispatchEvent(new Event('change')); 1")
+    js("if(" + g('turbo') + ".checked!==" + ("true" if turbo else "false") + ") " + g('turbo') + ".click(); 1")
     js(g('lhp') + ".value='" + codes + "'; " + g('add') + ".click(); " + g('go') + ".click(); 1")
     t0 = time.time()
     while time.time() - t0 < limit:
@@ -167,6 +168,14 @@ loads = json.loads(js("JSON.stringify(window.__sim.huntLoads)"))
 gaps = [round((b - a) / 1000, 1) for a, b in zip(loads, loads[1:])]
 print("=== SĂN CHỖ (tắt đổi lớp, mỗi 2s) ===", stA, "| số lần tải bảng lớp:", len(loads), "| khoảng cách (s):", gaps,
       "| ô nhịp sau khi nhập:", js(g('hunt') + ".value"))
+# A2) y như A nhưng bật Turbo: khoảng cách giữa 2 lần hỏi lại phải còn khoảng một nửa
+stT = hunt_run('261TRB08A02', False, 2, turbo=True)
+tl = json.loads(js("JSON.stringify(window.__sim.turboLoads)"))
+tgaps = [round((b - a) / 1000, 1) for a, b in zip(tl, tl[1:])]
+avg = lambda xs: sum(xs) / len(xs) if xs else 0
+ratio = round(avg(tgaps) / avg(gaps), 2) if gaps and tgaps else None
+print("=== TURBO (săn chỗ mỗi 2s, Turbo bật) ===", stT, "| khoảng cách (s):", tgaps, "| tỉ lệ so với thường:", ratio,
+      "| OK" if ratio and ratio <= 0.65 else "| CHẬM HƠN MONG ĐỢI")
 # B) bật đổi lớp, nhịp 3s: SWP05A01 đầy -> đổi sang A03 (A02 cũng đầy); OWN04: đã có A02 -> không đụng; ONE03 chỉ 1 lớp -> săn tới khi có chỗ
 js("window.__sim.preRows += '<tr><td>Lý thuyết</td><td class=\"hidden-xs\">261OWN04A02</td><td>x</td></tr>'; window.__sim.oneLoads=0; 1")
 stB = hunt_run('261SWP05A01 261OWN04A01 261ONE03A01', True, 3)
