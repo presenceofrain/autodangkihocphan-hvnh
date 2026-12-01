@@ -12,3 +12,5 @@ phieu-dang-ky-*
 *.env
 .env*
 node_modules/
+# Graph của web regist thật (dựng từ crawl, chỉ để trên máy)
+graphify-real/
