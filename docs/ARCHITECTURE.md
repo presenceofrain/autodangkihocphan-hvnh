@@ -21,11 +21,12 @@ Cấu trúc trang regist.hvnh.edu.vn: xem [SITEMAP.md](SITEMAP.md). Graph tri th
 
 1. **Cấu hình** (đầu file): `WAIT_CLOSED_MS`, `RETRY_MS`, `ALLOW_CONFLICT=false`, `MAX_UNKNOWN_FAILS`, timeout.
 2. **Hàm thuần** (export qua `module.exports` cho test, rồi `return` khi chạy Node):
-   `parseUnitCall`, `isFull`, `typeIdsFrom`, `programsFrom`, `isGate`/`gateCookie`, `hpFromLhp`, `parseCsvTargets`,
+   `parseUnitCall`, `isFull`, `typeIdsFrom` (mọi mã hình thức: radio/select `registType`, `btnRegistType_Click`, `TypeID=`; mã trang tải sẵn đứng đầu), `programsFrom`, `isGate`/`gateCookie`, `hpFromLhp`, `parseCsvTargets`,
    `interpretRegister`, `classifyFail`, `isLoginPage`, `loginError`, `portalState`, `slipName`, `sniffType`.
    Thêm hàm thuần mới → thêm vào export và viết test.
 3. **Mạng**: `get()` (1 request mỗi lúc, qua lớp chống tải `passGate`, tự đăng nhập lại `login()`), `timedFetch`,
    `slowDown(why, fast)` (gateway: 1→5s, còn lại 2→30s), `markDown`/`markUp`, `cooldown`.
+   `sleep()` hẹn giờ trong Web Worker (blob) + `setTimeout` dự phòng: tab ẩn thì Chrome giãn timer của trang, nhịp săn chỗ sẽ chậm.
 4. **Đọc trang**: `typeIds()` (hình thức × chương trình → `hpLists`, `closedTypes`), `unitCandidates`, `classListDoc`,
    `readClasses`, `hidePlans` (chọn radio lớp + lớp con `tr-of-{LHP}`), `sendRegister`, `myClasses` (KetQuaDangKy).
 5. **Vòng đăng ký**: `tryTarget(t, ids, mine)` cho từng mục tiêu: lớp đã ghi trước, rồi (ô `swap`, `uiState.swap !== false`)

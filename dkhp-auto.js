@@ -65,14 +65,24 @@
     const lim = lastNum(limitText), cnt = lastNum(countText);
     return Number.isFinite(lim) && Number.isFinite(cnt) && lim > 0 && cnt >= lim;
   };
+  // Mã hình thức bất kỳ (KH, HB, 1, CLC, NKH-2...): mọi ký tự trừ nháy, khoảng trắng, < > & (mã đi thẳng vào URL như trang làm)
+  const TYPE = String.raw`[^"'\s<>&]+`;
+  const INIT_TYPE_RE = () => new RegExp(String.raw`btnRegistType_Click\(\s*(?:['"](${TYPE})['"]|(\d+))\s*\)`, 'g');
   const typeIdsFrom = (html) => {
     const ids = new Set();
-    // chỉ lấy đối số là số hoặc chuỗi trong nháy — bỏ qua định nghĩa "function btnRegistType_Click(typeId)"
-    for (const m of html.matchAll(/btnRegistType_Click\(\s*(?:['"](\w+)['"]|(\d+))\s*\)/g)) ids.add(m[1] || m[2]);
-    for (const m of html.matchAll(/name=["']?registType["']?[^>]*value=["']?(\w+)/g)) ids.add(m[1]);
-    for (const m of html.matchAll(/value=["']?(\w+)["']?[^>]*name=["']?registType/g)) ids.add(m[1]);
-    // menu "Đăng ký học phần" liệt kê mọi hình thức đang mở: /DangKyHocPhan?TypeID=KH (Kế hoạch), sau này Ngoài kế hoạch...
-    for (const m of html.matchAll(/\/DangKyHocPhan\?TypeID=(\w+)/gi)) ids.add(m[1]);
+    // chỉ lấy đối số là số hoặc chuỗi trong nháy — bỏ qua định nghĩa "function btnRegistType_Click(typeId)".
+    // Khớp trước tiên nên hình thức trang tải sẵn (Kế hoạch) đứng đầu: học phần có ở cả 2 danh sách thì đăng ký theo Kế hoạch.
+    for (const m of html.matchAll(INIT_TYPE_RE())) ids.add(m[1] || m[2]);
+    // ô radio (KH, HB = Ngoài kế hoạch...), thuộc tính theo thứ tự nào cũng được; ô chọn <select name=registType> nếu trang đổi kiểu
+    for (const m of html.matchAll(/<input\b[^>]*>/gi)) {
+      if (!/\bname=["']?registType\b/i.test(m[0])) continue;
+      const v = m[0].match(new RegExp(String.raw`\bvalue=["']?(${TYPE})`, 'i'));
+      if (v) ids.add(v[1]);
+    }
+    for (const sel of html.matchAll(/<select\b[^>]*\bname=["']?registType\b[\s\S]*?<\/select>/gi))
+      for (const o of sel[0].matchAll(new RegExp(String.raw`<option\b[^>]*\bvalue=["']?(${TYPE})`, 'gi'))) ids.add(o[1]);
+    // menu "Đăng ký học phần" liệt kê mọi hình thức đang mở: /DangKyHocPhan?TypeID=KH
+    for (const m of html.matchAll(new RegExp(String.raw`/DangKyHocPhan\?TypeID=(${TYPE})`, 'gi'))) ids.add(m[1]);
     return [...ids];
   };
   // Các chương trình đào tạo (ô #ddlStudyPrograms): SV học 2 ngành có 2 chương trình, mỗi chương trình 1 danh sách HP riêng
@@ -165,7 +175,21 @@
     if (logLines.length > 80) logLines.shift();
     renderLog();
   };
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms + Math.random() * 500));
+  // Tab ẩn: Chrome giãn setTimeout của trang (tới 1 lần/phút sau 5 phút ẩn) -> nhịp săn chỗ chậm hẳn. Hẹn giờ trong Worker
+  // không bị giãn kiểu đó; vẫn đặt setTimeout dự phòng, cái nào xong trước thì chạy (Worker bị chặn cũng không treo).
+  let timerWorker = null, timerSeq = 0;
+  const timerWaits = new Map();
+  try {
+    timerWorker = new Worker(URL.createObjectURL(new Blob(['onmessage=(e)=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'], { type: 'text/javascript' })));
+    timerWorker.onmessage = (e) => timerWaits.get(e.data)?.();
+    timerWorker.onerror = () => { timerWorker = null; };
+  } catch { timerWorker = null; }
+  const sleep = (ms) => new Promise((resolve) => {
+    const d = ms + Math.random() * 500, id = ++timerSeq;
+    const done = () => { clearTimeout(t); timerWaits.delete(id); resolve(); };
+    const t = setTimeout(done, d);
+    if (timerWorker) { timerWaits.set(id, done); timerWorker.postMessage([id, d]); }
+  });
   let running = false;
   let killed = false; // bấm "Tắt": mọi request sau đó bị chặn ngay, kể cả giữa lượt đăng ký
   const done = new Set();
@@ -304,7 +328,7 @@
       const fromPage = typeIdsFrom(home);
       regTypes = fromPage.length ? fromPage : null;
       programs = programsFrom(home);
-      initTypes = new Set([...home.matchAll(/btnRegistType_Click\(\s*(?:['"](\w+)['"]|(\d+))\s*\)/g)].map((m) => m[1] || m[2]));
+      initTypes = new Set([...home.matchAll(INIT_TYPE_RE())].map((m) => m[1] || m[2]));
     }
     const ids = regTypes || FALLBACK_TYPE_IDS;
     let ended = 0;
@@ -1157,6 +1181,7 @@
     document.removeEventListener('dkhp:destroy', destroy);
     document.removeEventListener('submit', onSiteLogin, true);
     try { bc?.close(); } catch {}
+    try { timerWorker?.terminate(); } catch {}
     if (W.DKHP?.destroy === destroy) delete W.DKHP;
   };
   document.addEventListener('dkhp:destroy', destroy);

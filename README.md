@@ -109,6 +109,7 @@ Tải lại trang (F5) rồi dán lại script thì danh sách vẫn còn.
      hoặc trùng lịch thì script đăng ký lớp **khác cùng học phần** còn chỗ (theo thứ tự trên trang). Bỏ tích nếu chỉ muốn đúng lớp đã ghi.
    - **Săn chỗ**: không còn lớp nào có chỗ (kể cả khi học phần chỉ có 1 lớp) thì script đọc lại bảng lớp theo nhịp ô
      *hỏi lại mỗi … giây* (mặc định 3, tối thiểu 2), thấy chỗ trống là gửi đăng ký ngay, tới khi được thì thôi.
+     Để tab ở nền (mở tab khác) vẫn giữ đúng nhịp này; chỉ cần không đóng tab và không cho máy ngủ.
    - Nếu còn chỗ, script gửi đúng yêu cầu như nút **Đăng ký** của trang, rồi kiểm tra lại kết quả.
    - Nếu lớp có **lớp thực hành** đi kèm, script tự chọn lớp thực hành còn chỗ. Muốn chọn lớp thực hành cụ thể,
      ghi thêm Mã LHP của lớp thực hành đó vào danh sách (cùng học phần), script sẽ ưu tiên nó; hết chỗ thì tự chọn lớp khác.

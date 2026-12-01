@@ -46,6 +46,13 @@ assert.deepStrictEqual(h.typeIdsFrom('function btnRegistType_Click(typeId) { } <
   // Ngoài kế hoạch = ô radio cạnh Kế hoạch (cùng name=registType, onclick GetDanhSachHP)
   assert.deepStrictEqual(h.typeIdsFrom(home.replace('<span style="margin-right:10px">Kế hoạch</span>',
     '<span>Kế hoạch</span> <input name="registType" type="radio" id="NKH" value="NKH" onclick="GetDanhSachHP()"> <span>Ngoài kế hoạch</span>')), ['KH', 'NKH']);
+  // trang thật 2026-11-30: radio Ngoài kế hoạch value="HB" đứng TRƯỚC Kế hoạch; Kế hoạch vẫn phải đứng đầu (trang tải sẵn KH)
+  const hb = '<input name="registType" style="padding:0px!important" type="radio" id="HB" value="HB" onclick="GetDanhSachHP()"> <span>Ngoài kế hoạch</span> ';
+  assert.deepStrictEqual(h.typeIdsFrom(home.replace(/<input[^>]*name="registType"/, (m) => hb + m)), ['KH', 'HB']);
+  // bắt mọi kiểu mã: có gạch/chấm, nháy đơn, value đứng trước name, không nháy, ô <select>
+  assert.deepStrictEqual(h.typeIdsFrom(`<input type='radio' value='NKH-2' name='registType'><input name=registType value=HL.1 type=radio>`), ['NKH-2', 'HL.1']);
+  assert.deepStrictEqual(h.typeIdsFrom(`<select name="registType"><option value="KH">KH</option><option value="CT">Cải thiện</option></select>`), ['KH', 'CT']);
+  assert.deepStrictEqual(h.typeIdsFrom(`<input name="registTypeX" value="ZZ"><input name="other" value="KH">`), []);
   assert.deepStrictEqual(h.programsFrom(home), ['25XXX00', '25YYY00 - N2']);
   assert.deepStrictEqual(h.programsFrom('<div>không có ô chọn</div>'), []);
   assert.strictEqual(h.parseUnitCall(`javascript:GetClassStudyUnit('Xq7k+ZN/3U=','Tiếng Anh III','KH')`).id, 'Xq7k+ZN/3U=');
