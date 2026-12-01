@@ -79,7 +79,9 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
   Dạng cũ trong tài liệu: `261FIN17A03`. Script gom lớp theo khóa bỏ chữ cuối (`ENG03`) và nhận cả `ENG03A` khi so với danh sách HP.
 
 ## Script dkhp-auto.js dùng các bước trên thế nào
-- Hình thức: đọc radio `registType` + `btnRegistType_Click(...)` + link menu `TypeID=` ở trang chủ (đọc lại tối đa 10s/lần).
+- Hình thức: đọc mọi mã (`KH`, `HB`, mã có gạch/chấm...) từ radio hoặc `<select name=registType>`, `btnRegistType_Click(...)`
+  và link menu `TypeID=` ở trang chủ (đọc lại tối đa 10s/lần). Mã trang tải sẵn (`KH`) đứng đầu: học phần có ở cả Kế hoạch
+  và Ngoài kế hoạch thì đăng ký theo Kế hoạch.
 - Danh sách HP: `GetDanhSachHP` cho mọi hình thức × mọi chương trình; `DanhSachHocPhan` chỉ khi trang không có ô chương trình.
 - Bảng lớp → chọn lớp còn chỗ theo thứ tự ưu tiên → `DangKy` với `RegistType` của bảng lớp đang mở, `acceptConflict=false`.
 - Chốt an toàn: Kết quả đăng ký đã có lớp nào của học phần (theo mã hoặc theo chính bảng lớp) thì không gửi.
@@ -88,3 +90,5 @@ Phần mềm: PSC (ASP.NET MVC, jQuery 2.1.4 + jQuery EasyUI `$.messager`, Boots
   theo thứ tự trang. Chạy sau chốt an toàn, nên không bao giờ đụng học phần đã có lớp.
 - Săn chỗ: không còn lớp nào có chỗ (kể cả học phần chỉ 1 lớp) → mỗi lượt chỉ đọc lại `KetQuaDangKy/0` + bảng lớp, cách nhau
   `huntSec` giây (người dùng chọn 2–60, mặc định 3); có chỗ là gửi `DangKy` ngay.
+  Hẹn giờ chạy trong Web Worker (blob, trang không có CSP chặn) + `setTimeout` dự phòng: tab ẩn thì Chrome giãn timer của trang,
+  Worker giữ đúng nhịp (sim tab ẩn: 6–7s → ~3s với ô 2s).
