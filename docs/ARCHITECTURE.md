@@ -11,7 +11,7 @@ Cấu trúc trang regist.hvnh.edu.vn: xem [SITEMAP.md](SITEMAP.md). Graph tri th
 | `build-userscript.js` | Sinh `dkhp-auto.user.js` = header `==UserScript==` + `dkhp-auto.js`. Tăng `@version` khi phát hành. |
 | `dkhp-auto.user.js` | File sinh, **không sửa tay**. Chạy `node build-userscript.js` sau mỗi lần sửa (test báo lỗi nếu quên). |
 | `dkhp-auto.test.js` | Test Node (`node dkhp-auto.test.js`) cho các hàm thuần + kiểm tra bản TM đồng bộ + `mau-dang-ky.csv`. |
-| `sim/mock-server.js` | Server giả (chặn `fetch` trong tab) mô phỏng cổng: đóng→mở, Bad Gateway, treo, lớp đầy, NKH, 2 chương trình. Ghi `S.violations` khi script gửi sai. |
+| `sim/mock-server.js` | Server giả (chặn `fetch` trong tab) mô phỏng cổng: đóng→mở, Bad Gateway, treo, lớp đầy, NKH, 2 chương trình. Ghi `S.violations` khi script gửi sai. Markup theo trang thật (crawl 2026-11-30): danh sách HP 6 cột + dòng nhóm, mã HP hậu tố A, `href="javascript:GetClassStudyUnit(id mã hóa,tên,KH|HB)"`; dòng lớp radio `name="theory"` + `btnGetChildOfThis`, giới hạn `0-N`, lớp đầy khóa radio; nút Đăng ký mang đúng `RegistType`; Kết quả 11 cột nền xen kẽ, hủy = nền đỏ; DangKy có ca `Msg:"-1"`. |
 | `sim/run-sim.py` | Chạy sim qua browser-harness trên tab regist đã mở; in kết quả + vi phạm. |
 | `sim/fixtures/*.html` | HTML thật đã xóa thông tin cá nhân (`home-open.html` = trang chủ lúc cổng mở; `class-list-open.html` = bảng lớp thật, có ô `{{HP}}`/`{{CNT_A0n}}`/`{{DIS_A0n}}` cho mock điền). |
 | `mau-dang-ky.csv` | CSV mẫu (test đọc bản đã commit). Bản trên máy user có thể là lớp thật: **không commit**. |

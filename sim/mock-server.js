@@ -13,18 +13,24 @@ window.__installMock = (tpl) => {
     nkhOpenAt: 40, programReqs: [],
     // săn chỗ / đổi lớp (bảng lớp THẬT class-list-open.html): HNT07A02 đầy tới lần tải thứ huntOpenAt; ONE03 chỉ có 1 lớp
     huntLoads: [], huntOpenAt: 4, oneLoads: 0, fullCodes: new Set(), turboLoads: [], // TRB08 = HNT07 nhưng chạy với Turbo
-    // Kết quả đăng ký có sẵn: 1 lớp đã HỦY (nền đỏ, không được tính) + 1 lớp khác của học phần LAW09
-    preRows: '<tr style="background-color:red"><td>Lý thuyết</td><td class="hidden-xs">261POL01A01</td><td>hủy</td></tr>' +
-      '<tr style="background-color:"><td>Lý thuyết</td><td class="hidden-xs">261LAW09A01</td><td>x</td></tr>' });
+    // Kết quả đăng ký có sẵn: [mã LHP, đã hủy]. 1 lớp đã HỦY (nền đỏ, không được tính) + 1 lớp khác của học phần LAW09
+    pre: [['261POL01A01', true], ['261LAW09A01', false]],
+    minusOne: true }); // DangKy trả Msg "-1" 1 lần (trang thật không báo gì) -> script phải thử lại, không coi là xong
   const radio = (id) => `<input type="radio" name="rdoLHP" id="${id}" />`;
-  const row = (id, code, lim, cnt, extra = '', loai = 'Lý thuyết') =>
-    `<tr><td>${radio(id)}</td><td>${loai}</td><td class="hidden-xs">${code}</td><td class="hidden-xs">K28CNTC</td>` +
-    `<td class="hidden-xs">${lim}</td><td class="hidden-xs">${cnt}</td><td>TS. A</td><td>Thứ 2, ca 1${extra}</td><td>1.200.000</td><td></td></tr>`;
+  // Dòng lớp y như trang thật (crawl 2026-11-30): radio name="theory" gọi btnGetChildOfThis('<mã LHP>'), giới hạn "0-N",
+  // lớp đầy (SLĐK >= N) bị khóa radio, mã LHP trong <b>, 2 ô cuối (Số tiền, Học trực tuyến) là <th>
+  const row = (id, code, lim, cnt, extra = '', loai = 'Lý thuyết') => {
+    const hi = +String(lim).split('-').pop();
+    return `<tr><td style="text-align:center"><input onclick="btnGetChildOfThis('${code}')" type="radio" class="classCheckChon" id="${id}" name="theory"${cnt >= hi ? ' disabled' : ''} /></td>` +
+      `<td style="text-align:center">${loai}</td><td class="hidden-xs" style="text-align:center"><b>${code}</b></td><td class="hidden-xs" style="text-align:left">K28CNTC</td>` +
+      `<td class="hidden-xs" style="text-align:center">0-${hi}</td><td class="hidden-xs" style="text-align:center">${cnt}</td><td style="text-align:center"></td>` +
+      `<td style="text-align:left"><div class="td-schedule">Thứ 2,ca 1,tuần 1-19,D6.203${extra}</div></td><th style="text-align:center"></th><th style="text-align:center"></th></tr>`;
+  };
   const classes = {
     SU_FIN17:
       row('C_FIN17A03', '261FIN17A03', 80, 80) + // đầy
       // như trang thật (2026-11-12): radio gọi btnGetChildOfThis('<mã LHP>'), dòng lớp con có id tr-of-<mã LHP>
-      row('C_FIN17A05', '261FIN17A05', 80, 60).replace('id="C_FIN17A05"', `id="C_FIN17A05" onclick="btnGetChildOfThis('261FIN17A05')"`) +
+      row('C_FIN17A05', '261FIN17A05', 80, 60) +
       `<tr id="tr-of-261FIN17A05" style="display:none"><td colspan="10"><table><thead><tr><th>Chọn</th><th>Loại</th><th>Mã LHP</th><th>Giới hạn</th><th>SLĐK</th></tr></thead><tbody>
         <tr><td>${radio('C_FIN17T01')}</td><td>Thực hành</td><td>261FIN17T01</td><td>40</td><td>40</td></tr>
         <tr><td>${radio('C_FIN17T02')}</td><td>Thực hành</td><td>261FIN17T02</td><td>40</td><td>12</td></tr></tbody></table></td></tr>` +
@@ -43,16 +49,19 @@ window.__installMock = (tpl) => {
       row('C_ACT01T02', '261ACT01T02', 40, 5, '', 'Thực hành'),
   };
   const gate = '<script>var _$daewqwskl=["\\x64\\x6f\\x63\\x75\\x6d\\x65\\x6e\\x74"];window.open("/", "_self");window[_$daewqwskl[0]].cookie="C3VK=simtest; path=/; max-age=300;"</script>\n';
-  const hpList = `<fieldset><div id="DanhSachLop"><table class="table table-hover"><thead><tr><th>STT</th><th>Mã học phần</th><th>Tên học phần</th><th>STC</th><th>Số lượng LHP</th></tr></thead><tbody>
-    <tr><td>1</td><td>FIN17</td><td><a href="javascript:void(0)" onclick="GetClassStudyUnit('SU_FIN17','Ngân hàng, thương mại','1')">Ngân hàng thương mại</a></td><td>3</td><td>3</td></tr>
-    <tr><td>2</td><td>LAW02</td><td><a href="javascript:void(0)" onclick="GetClassStudyUnit('SU_LAW02','Luật kinh tế','1')">Luật kinh tế</a></td><td>3</td><td>1</td></tr>
-    <tr><td>3</td><td>ACT01</td><td><a href="javascript:void(0)" onclick="GetClassStudyUnit('SU_DECOY','Nguyên lý kế toán (khóa cũ)','1')">Nguyên lý kế toán (khóa cũ)</a></td><td>3</td><td>1</td></tr>
-    <tr><td>4</td><td>ACT01</td><td><a href="javascript:GetClassStudyUnit('SU_ACT01','Nguyên lý kế toán, (CLC)')">Nguyên lý kế toán</a></td><td>3</td><td>3</td></tr>
-    </tbody></table></div></fieldset>`.replace(/,'1'\)/g, ",'KH')");
-  const hpRow = (code, id, name, type) => `<fieldset><legend><b>${type === 'HB' ? 'Ngoài kế hoạch' : 'Kế hoạch'}</b></legend><div id="DanhSachLop"><table class="table table-hover"><thead><tr><th>STT</th><th>Mã học phần</th><th>Tên học phần</th><th>STC</th><th>Số lượng LHP</th><th></th></tr></thead><tbody>
-    <tr><td>1</td><td>${code}</td><td>${name}</td><td>3.0</td><td>2</td><td><a href="javascript:GetClassStudyUnit('${id}','${name}','${type}')"><b>[Đăng ký]</b></a></td></tr></tbody></table></div></fieldset>`;
-  const nkhList = hpRow('MKT10A', 'Enc+MKT10/A==', 'Marketing căn bản', 'HB');
-  const prog2List = hpRow('DS05A', 'Enc+DS05/A==', 'Học máy', 'KH');
+  // Danh sách HP y như GetDanhSachHP thật (crawl 2026-11-30): legend hình thức, dòng nhóm (colspan 6), mã HP có hậu tố A,
+  // nút [Đăng ký] = href="javascript:GetClassStudyUnit('<id mã hóa>','<tên>','<hình thức>')"
+  const hpTable = (type, rows, group = 'Bắt buộc') => `<fieldset><legend><b style="color:blue;font-size:14px">${type === 'HB' ? 'Ngo&#224;i kế hoạch' : 'Kế hoạch'}</b></legend><div id="DanhSachLop"><table class="table table-hover"><thead><tr><th class="hidden-xs">STT</th><th class="hidden-xs">Mã học phần</th><th>Tên học phần</th><th>STC</th><th class="hidden-xs">Số lượng LHP</th><th></th></tr></thead><tbody>
+    <tr><td colspan="6" style="font-weight:bold;text-align:left;font-size:14px">${group}</td></tr>` +
+    rows.map(([code, id, name, n], i) => `<tr><td class="hidden-xs" style="text-align:center">${i + 1}</td><td class="hidden-xs" style="text-align:center">${code}</td><td>${name}</td><td style="text-align:center">3.0</td><td class="hidden-xs" style="text-align:center">${n}</td><!-- nut dang ky--><td align="center" style="text-align:right"><a href="javascript:GetClassStudyUnit('${id}','${name}','${type}')"><b>[Đăng ký]</b></a></td></tr>`).join('\n') +
+    '</tbody></table></div></fieldset>';
+  // id mã hóa (base64 có + / =) như trang thật; IS63, MKT05, ECO01, POL01, LAW09, ENG03 cố ý KHÔNG có trong danh sách -> script dùng id = mã HP
+  const enc = { 'Enc+HNT07/A==': 'HNT07', 'Enc+TRB08/A==': 'TRB08', 'Enc+SWP05/A==': 'SWP05', 'Enc+OWN04/A==': 'OWN04', 'Enc+ONE03/A==': 'ONE03' };
+  const hpList = hpTable('KH', [['FIN17A', 'SU_FIN17', 'Ngân hàng, thương mại', 3], ['LAW02A', 'SU_LAW02', 'Luật kinh tế', 1],
+    ['ACT01A', 'SU_DECOY', 'Nguyên lý kế toán (khóa cũ)', 1], ['ACT01A', 'SU_ACT01', 'Nguyên lý kế toán, (CLC)', 3],
+    ...Object.entries(enc).map(([id, hp]) => [hp + 'A', id, 'Học phần ' + hp, 4])]);
+  const nkhList = hpTable('HB', [['MKT10A', 'Enc+MKT10/A==', 'Marketing căn bản', 2]], '');
+  const prog2List = hpTable('KH', [['DS05A', 'Enc+DS05/A==', 'Học máy', 1]]);
   const nkhOpen = () => S.getCount >= S.nkhOpenAt;
   // dựng theo trang /Login/index thật
   const loginPage = (err) => `<!DOCTYPE html><html><head><title>Đăng nhập</title></head><body><form method="post">
@@ -109,6 +118,7 @@ window.__installMock = (tpl) => {
     }
     if (ids[0] === 'C_MKT10A01') S.violations.push('gửi đăng ký lớp đã đầy 261MKT10A01');
     if (ids[0] === 'C_MKT10A02') { S.registered.push('261MKT10A02'); return json({ State: true, Obj: true, Msg: 'Đăng ký thành công.' }); }
+    if (ids[0] === 'C_DS05A01' && S.minusOne) { S.minusOne = false; return json({ State: true, Obj: false, Msg: '-1' }); }
     if (ids[0] === 'C_DS05A01') { S.registered.push('261DS05A01'); return json({ State: true, Obj: true, Msg: 'Đăng ký thành công.' }); }
     if (ids[0] === 'C_MKT05A01') return json({ State: true, Obj: false, Msg: 'Vượt quá số tín chỉ tối đa cho phép' });
     if (ids[0] === 'C_ECO01A02') return json({ State: true, Obj: false, Msg: 'Đăng ký thất bại' });
@@ -168,7 +178,7 @@ window.__installMock = (tpl) => {
       const pg = q.get('studyProgramId');
       S.programReqs.push(typeId + ':' + pg);
       if (!['25XXX00', '25YYY00 - N2'].includes(pg)) S.violations.push('studyProgramId sai: ' + pg);
-      if (typeId === 'HB') return html(nkhOpen() ? (pg === '25XXX00' ? nkhList : hpRow('', '', '', 'HB').replace(/<tbody>[\s\S]*<\/tbody>/, '<tbody></tbody>')) : tpl.closedHP);
+      if (typeId === 'HB') return html(nkhOpen() ? (pg === '25XXX00' ? nkhList : hpTable('HB', [], '')) : tpl.closedHP);
       if (S.closedPolls > 0) { S.closedPolls--; return html(tpl.closedHP); } // cổng đóng rồi mở
       return html(pg === '25YYY00 - N2' ? prog2List : hpList);
     }
@@ -178,21 +188,28 @@ window.__installMock = (tpl) => {
       S.lastType = q.get('registType');
       if (S.lastList === 'SU_ACT01' && q.get('registType') !== 'KH') S.violations.push('registType sai cho SU_ACT01: ' + q.get('registType'));
       if (S.lastList === 'Enc+MKT10/A==' && q.get('registType') !== 'HB') S.violations.push('registType sai cho MKT10A: ' + q.get('registType'));
+      const unit = enc[S.lastList] || S.lastList;
+      const btn = (t) => t.replace(/btnRegist_Click\(false,'','\w*'\)/, `btnRegist_Click(false,'','${S.lastType}')`);
       const hunt = { HNT07: () => (S.huntLoads.push(Date.now()), realTable('261HNT07', { A01: 50, A02: S.huntLoads.length >= S.huntOpenAt ? 49 : 50, A03: 20, A04: 30 })),
         TRB08: () => (S.turboLoads.push(Date.now()), realTable('261TRB08', { A01: 50, A02: S.turboLoads.length >= S.huntOpenAt ? 49 : 50, A03: 20, A04: 30 })),
         SWP05: () => realTable('261SWP05', { A01: 50, A02: 50, A03: 40, A04: 10 }),
         OWN04: () => realTable('261OWN04', { A01: 50, A02: 30, A03: 10, A04: 5 }),
-        ONE03: () => realTable('261ONE03', { A01: ++S.oneLoads >= 3 ? 48 : 50 }, ['A01']) }[S.lastList];
-      if (hunt) { S.lastBody = hunt(); return html(S.lastBody); }
+        ONE03: () => realTable('261ONE03', { A01: ++S.oneLoads >= 3 ? 48 : 50 }, ['A01']) }[unit];
+      if (hunt) { S.lastBody = hunt(); return html(btn(S.lastBody)); }
       let body = classes[S.lastList] || '';
       if (S.lastList === 'ENG03') body = row('C_ENG03A01', '261ENG03A01', 40, ++S.engLoads <= 2 ? 40 : 39); // đầy 2 lần đầu, sau đó trống 1 chỗ
       S.lastBody = body;
-      return html(tpl.classList.replace(/<tbody>\s*<\/tbody>/, '<tbody>' + body + '</tbody>'));
+      return html(btn(tpl.classList.replace(/<tbody>\s*<\/tbody>/, '<tbody>' + body + '</tbody>')));
     }
     if (p === '/DangKyHocPhan/DangKy') return register(q);
     if (p.startsWith('/DangKyHocPhan/KetQuaDangKy')) {
-      const rows = S.registered.map((c) => `<tr><td>Lý thuyết</td><td class="hidden-xs">${c}</td><td>x</td></tr>`).join('');
-      return html(tpl.ketqua.replace(/<tbody>[\s\S]*?<\/tbody>/, '<tbody>' + S.preRows + rows + '</tbody>'));
+      const all = [...S.pre, ...S.registered.map((c) => [c, false])];
+      const rows = all.map(([c, huy], i) => `<tr style="background-color:${huy ? 'red' : i % 2 ? '#EFF3FB' : ''}"><td style="text-align:center">L&#253; thuyết</td><td style="text-align:center" class="hidden-xs">${c}</td>` +
+        `<td style="text-align:left">Học phần mẫu</td><td style="text-align:center" class="hidden-xs">3.0</td><td style="text-align:left" class="hidden-xs"></td>` +
+        `<td style="text-align:left" class="hidden-xs"><div class="td-schedule">Thứ 2,ca 1,tuần 1-19,D6.203</div></td><td style="text-align:left" class="hidden-xs">0-75</td>` +
+        `<td style="text-align:left" class="hidden-xs">40</td><td style="text-align:center" class="hidden-xs">04/01/2027</td><td style="text-align:center" class="hidden-xs">16/05/2027</td>` +
+        `<td style="text-align:right"><!--Xoa va chuyen nhom--><a href="javascript:ConfirmDelete('Del+${c}/Q==')" style="padding-left:5px;display:inline-block;font-weight:bold">[Hủy]</a></td></tr>`).join('\n');
+      return html(tpl.ketqua.replace(/<tbody>[\s\S]*?<\/tbody>/, '<tbody>' + rows + '</tbody>'));
     }
     if (p === '/DangKyHocPhan/InKetQuaDangKy') { // phiếu đăng ký: file tải về
       return new Response(new Blob(['%PDF-1.4 phieu dang ky (sim)'], { type: 'application/pdf' }),

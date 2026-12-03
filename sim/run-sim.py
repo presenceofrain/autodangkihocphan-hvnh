@@ -177,7 +177,7 @@ ratio = round(avg(tgaps) / avg(gaps), 2) if gaps and tgaps else None
 print("=== TURBO (săn chỗ mỗi 2s, Turbo bật) ===", stT, "| khoảng cách (s):", tgaps, "| tỉ lệ so với thường:", ratio,
       "| OK" if ratio and ratio <= 0.65 else "| CHẬM HƠN MONG ĐỢI")
 # B) bật đổi lớp, nhịp 3s: SWP05A01 đầy -> đổi sang A03 (A02 cũng đầy); OWN04: đã có A02 -> không đụng; ONE03 chỉ 1 lớp -> săn tới khi có chỗ
-js("window.__sim.preRows += '<tr><td>Lý thuyết</td><td class=\"hidden-xs\">261OWN04A02</td><td>x</td></tr>'; window.__sim.oneLoads=0; 1")
+js("window.__sim.pre.push(['261OWN04A02', false]); window.__sim.oneLoads=0; 1")
 stB = hunt_run('261SWP05A01 261OWN04A01 261ONE03A01', True, 3)
 print("=== ĐỔI LỚP + SĂN LỚP DUY NHẤT (bật đổi lớp, mỗi 3s) ===", stB, "| lần tải ONE03:", js("window.__sim.oneLoads"))
 print("=== ĐÃ ĐĂNG KÝ (mock, toàn bộ) ===", json.loads(js("JSON.stringify(window.__sim.registered)")))
